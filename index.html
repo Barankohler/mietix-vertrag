@@ -2596,7 +2596,7 @@ function merke(v){werMerken(v);   // gibt false zurück, wenn der Mietvertrag ni
   if(i>=0){const alt=l[i];Object.keys(alt).forEach(k=>{if(v[k]===undefined)v[k]=alt[k]});if(alt.erstellt)v.erstellt=alt.erstellt;
     if(v.ueb&&v.ort&&v.ort!==alt.ort)v.ueb=Object.assign({},v.ueb,{ort:v.ort});   // Ort geändert: Übergabe zieht mit (01.11.2026)
     if(v.ort&&v.ort!==(alt.ort||ORT)){const d=protAlle()[v.nr+"|uebergabe"];if(d&&d.f&&d.f.uOrt!==v.ort)protSetzen(e=>{e[v.nr+"|uebergabe"]=Object.assign({},d,{f:Object.assign({},d.f,{uOrt:v.ort}),zeit:Date.now()})})}
-    if(alt.status==="zurück")v.status=alt.status;if(v.unterschrift&&v.unterschrift!==alt.unterschrift)v.unterUm=new Date().toISOString();if(!v.unterschrift)delete v.unterUm;
+    if(alt.status==="zurück")v.status=alt.status;if(v.unterschrift&&v.unterschrift!==alt.unterschrift)v.unterUm=v.unterUmHand||new Date().toISOString();if(!v.unterschrift)delete v.unterUm;
     // Verlauf auch bei Änderungen im Formular, wie auf Monat (11.11.2026, strenge Prüfung Punkt 16)
     // Ein Feld zählt nur, wenn es vorher einen Wert hatte oder nicht als Vorschlag ins Formular kam; Geld mit alt und neu (11.11.2026, Punkt 16 Nachprüfung)
     {const vor=(LADE&&LADE.nr===v.nr&&LADE.vor)||{},vorschlag=k=>sGleich(alt[k],"")&&k in vor&&sGleich(v[k],vor[k]);
@@ -2607,7 +2607,8 @@ function merke(v){werMerken(v);   // gibt false zurück, wenn der Mietvertrag ni
           if(!sGleich(a.am,n.am))ge.push(t+" bezahlt am "+dw(a.am)+" auf "+dw(n.am));
           if(!sGleich(a.art,n.art))ge.push(t+" Zahlart "+aw(a.art)+" auf "+aw(n.art))})}
       if(ge.length){v.verlauf=(v.verlauf||[]).slice();v.verlauf.push({am:new Date().toISOString(),was:"Mietvertrag geändert: "+ge.join(", ")})}}
-    l[i]=v}else{if(v.unterschrift)v.unterUm=new Date().toISOString();l.push(v)}
+    l[i]=v}else{if(v.unterschrift)v.unterUm=v.unterUmHand||new Date().toISOString();l.push(v)}
+  delete v.unterUmHand;   // nur Merker für diesen Speichervorgang (Datum von Hand, 24.11.2026)
   if(!schreib("mietixVorgaenge",l))return false;entwurfWeg();
   // Kundenbuch ergänzen statt ersetzen (30.10.2026): Notiz, "keine Angebote", Sperre und Schäden bleiben, leere Felder löschen nichts
   const k=kunden(),nm=window.mietixKunden&&window.mietixKunden.norm,schl=(nm&&Object.keys(k).find(n=>nm(n)===nm(v.name)))||v.name,kn=Object.assign({},k[schl]||{});
@@ -2947,8 +2948,9 @@ function vertragSpeichern(){if($("haupt").textContent==="Wird gespeichert …")r
     if(altV.schaden){const s=altV.schaden,kn=v.zahlung.kaut.betrag,sbNeu=v.sb!==altV.sb&&v.sb!==s.sb,kNeu=mitGeld(s.kaution)&&kn!==((altV.zahlung||{}).kaut||{}).betrag&&kn!==s.betrag;
       if((sbNeu||kNeu)&&confirm("Die Schadensanerkennung steht noch auf "+[sbNeu?"Selbstbeteiligung "+(s.sb||"leer")+" €":"",kNeu?"Kaution "+(s.betrag||"leer")+" €":""].filter(Boolean).join(" und ")+".\n\nOK = Schaden zieht mit\nAbbrechen = Schaden bleibt, wie er ist"))v.schaden=Object.assign({},s,sbNeu?{sb:v.sb}:{},kNeu?{betrag:kn}:{})}}
   // Datum neben der Unterschrift von Hand geändert (24.11.2026, buchungen_datum.py): gilt auf dem Papier, die Uhrzeit der Unterschrift behält ihre Zeit
-  {const hd=window.buUdDatum&&buUdDatum.hand?buUdDatum.hand("M"):null;if(hd){v.datum=hd.neu;const d=v.unterUm?new Date(v.unterUm):null;
-    if(d&&!isNaN(d)){const p=hd.neu.split(".");v.unterUm=new Date(+p[2],+p[1]-1,+p[0],d.getHours(),d.getMinutes(),d.getSeconds()).toISOString()}}}
+  // unterUmHand: merke() nimmt diesen Zeitpunkt auch bei einer neuen Unterschrift (sonst jetzt), damit Mappe und Papier denselben Tag zeigen
+  {const hd=window.buUdDatum&&buUdDatum.hand?buUdDatum.hand("M"):null;if(hd){v.datum=hd.neu;const d=new Date(v.unterUm||(altV&&altV.unterUm)||Date.now());
+    if(!isNaN(d)){const p=hd.neu.split(".");v.unterUm=v.unterUmHand=new Date(+p[2],+p[1]-1,+p[0],d.getHours(),d.getMinutes(),d.getSeconds()).toISOString()}}}
   let schonFertig=false;
   const fertig=()=>{if(schonFertig)return;schonFertig=true;
     if(!merke(v)){if(window.mxVoll)mxVoll();else meldungRot("Nicht gespeichert: Der Speicher auf diesem Gerät ist voll. Das Formular bleibt offen, das Getippte bleibt stehen.");return}   // eine Meldung, dieselbe wie überall (Prüfung D A10)
@@ -3309,12 +3311,28 @@ function protSchnappschuss(sicht){const sec=$("s_"+sicht),f={},c={},a={},p={};
   sec.querySelectorAll("input[id],textarea[id],select[id]").forEach(e=>f[e.id]=e.value);
   sec.querySelectorAll("[data-gruppe]").forEach(g=>c[g.dataset.gruppe]=chipWert(g));
   PROT_AN.forEach(i=>{if(sec.contains($(i)))a[i]=$(i).classList.contains("an")});
-  (PROT_PADS[sicht]||[]).forEach(k=>{if(PAD[k])p[k]=PAD[k].wert()});const d={f,c,a,p,zeit:Date.now(),geraet:GERAET};if(sicht==="rueckgabe"){d.v={padR:VERW.padR,padS:VERW.padS};d.r={tank:JN.tankJn,sauber:JN.sauberJn,versp:VERSP_AN,verspB:VERSP_HAND,an:[...E_AN],hand:E_KM_HAND,zur:E_ZURUECK,verspAus:!!(E_FEST&&E_FEST.verspAus)}}return d}   // Nachtanken, Verspätung, Kosten-Knöpfe und getippte Beträge überstehen das Neuladen (09.11.2026)
+  // Leeres Feld löscht eine Unterschrift im Entwurf nur, wenn sie hier mit Absicht gelöscht wurde (29.11.2026, Unterschrift am iPad nach Neuladen weg:
+  // ein zweites Gerät oder altes Fenster mit derselben Rückgabe ohne Unterschrift überschrieb den Entwurf)
+  {const altP=((protAlle()[WAHL+"|"+sicht]||{}).p)||{};(PROT_PADS[sicht]||[]).forEach(k=>{if(!PAD[k])return;const w=PAD[k].wert();p[k]=w||(($(k)||{dataset:{}}).dataset.weg==="1"?"":(altP[k]||""))})}
+  const d={f,c,a,p,zeit:Date.now(),geraet:GERAET};if(sicht==="rueckgabe"){d.v={padR:VERW.padR,padS:VERW.padS};d.r={tank:JN.tankJn,sauber:JN.sauberJn,versp:VERSP_AN,verspB:VERSP_HAND,an:[...E_AN],hand:E_KM_HAND,zur:E_ZURUECK,verspAus:!!(E_FEST&&E_FEST.verspAus)}}return d}   // Nachtanken, Verspätung, Kosten-Knöpfe und getippte Beträge überstehen das Neuladen (09.11.2026)
 function protMerken(){if(protLaedt||!["uebergabe","rueckgabe"].includes(SICHT)||!aktuell())return;const sicht=SICHT,nr=WAHL;
-  PROT_LOKAL=Date.now();clearTimeout(protTimer);protOffen=()=>{protOffen=null;const d=protSchnappschuss(sicht),k=nr+"|"+sicht,fp=JSON.stringify(Object.assign({},d,{zeit:0}));
+  PROT_LOKAL=Date.now();clearTimeout(protTimer);protOffen=()=>{protOffen=null;try{padLokalMerken(nr+"|"+sicht,sicht)}catch(e){}const d=protSchnappschuss(sicht),k=nr+"|"+sicht,fp=JSON.stringify(Object.assign({},d,{zeit:0}));
     if(PROT_FP_LETZT[k]===fp)return;PROT_FP_LETZT[k]=fp;   // nichts geändert (nur gewischt): nicht den ganzen Stand speichern (Fehlerliste F34, 24.11.2026)
     PROT_GELADEN[k]=d.zeit;protSetzen(e=>{e[k]=d})};protTimer=setTimeout(protOffen,400)}
 addEventListener("pagehide",()=>{if(protOffen){clearTimeout(protTimer);protOffen()}});   // sofort weggewischt: die letzten Zeichen bleiben (05.11.2026)
+// Unterschriften zusätzlich nur auf diesem Gerät (29.11.2026): nicht im Abgleich, kein anderes Gerät und kein altes Fenster kann sie überschreiben.
+// Zurück ins Feld kommen sie nur, solange das Protokoll noch ohne diese Unterschrift gespeichert ist; mit Absicht gelöscht ist gelöscht. Nach 7 Tagen weg.
+const PAD_LOKAL="mietixUnterschriftLokal";
+function padLokalAlle(){try{return JSON.parse(localStorage.getItem(PAD_LOKAL)||"{}")||{}}catch(e){return{}}}
+function padLokalMerken(k,sicht){const a=padLokalAlle(),e=a[k]||{p:{}};e.p=e.p||{};
+  (PROT_PADS[sicht]||[]).forEach(id=>{if(!PAD[id])return;const w=PAD[id].wert();if(w)e.p[id]=w;else if(($(id)||{dataset:{}}).dataset.weg==="1")delete e.p[id]});
+  e.zeit=Date.now();if(Object.keys(e.p).length)a[k]=e;else delete a[k];Object.keys(a).forEach(x=>{if(Date.now()-((a[x]||{}).zeit||0)>7*864e5)delete a[x]});
+  try{localStorage.setItem(PAD_LOKAL,JSON.stringify(a))}catch(x){}}
+function padLokalHolen(v,sicht){const e=padLokalAlle()[v.nr+"|"+sicht];if(!e||!e.p)return;
+  const fertig={padU:!!(v.ueb&&v.ueb.unterschrift),padSV:!!(v.sv&&v.sv.unterschrift),padR:v.status==="zurück"||!!(v.rueck&&v.rueck.unterschrift),padS:v.status==="zurück"||!!(v.schaden&&v.schaden.unterschrift)};
+  if(Object.keys(e.p).every(id=>fertig[id])){const a=padLokalAlle();delete a[v.nr+"|"+sicht];try{localStorage.setItem(PAD_LOKAL,JSON.stringify(a))}catch(x){}return}   // gespeichert: Kopie weg (Platz)
+  let n=0;Object.entries(e.p).forEach(([id,x])=>{if(x&&PAD[id]&&!PAD[id].wert()&&!fertig[id]&&($(id)||{dataset:{}}).dataset.weg!=="1"){PAD[id].setzen(x);n++}});
+  if(n){protMerken();setTimeout(()=>{try{schritte();hauptText()}catch(x){}},50);meldung("Unterschrift wieder da")}}
 function protWeg(nr,sicht){clearTimeout(protTimer);protOffen=null;delete PROT_FP_LETZT[nr+"|"+sicht];if(protAlle()[nr+"|"+sicht])protSetzen(e=>{delete e[nr+"|"+sicht]})}
 function protHolen(){const v=aktuell();if(!v||!["uebergabe","rueckgabe"].includes(SICHT))return;if(PROT_FRISCH[v.nr+"|"+SICHT]){delete PROT_FRISCH[v.nr+"|"+SICHT];protWeg(v.nr,SICHT);return}const d=protAlle()[v.nr+"|"+SICHT];if(!d)return;
   PROT_GELADEN[v.nr+"|"+SICHT]=d.zeit||0;delete PROT_FP_LETZT[v.nr+"|"+SICHT];protAnwenden(d);   // fremder oder geladener Stand: der nächste Tipp speichert sicher wieder (F34)
@@ -3323,6 +3341,8 @@ function protHolen(){const v=aktuell();if(!v||!["uebergabe","rueckgabe"].include
 function protAnwenden(d){protLaedt=true;try{Object.entries(d.f||{}).forEach(([i,x])=>{if($(i))$(i).value=x});Object.entries(d.c||{}).forEach(([g,x])=>gs(g,x));
     Object.entries(d.a||{}).forEach(([i,x])=>setzeAn(i,x));Object.entries(d.v||{}).forEach(([k,x])=>verwSetzen(k,x));Object.entries(d.p||{}).forEach(([k,x])=>{if(PAD[k]&&x)PAD[k].setzen(x)});
     if(SICHT==="rueckgabe"){const r=d.r;if(r){if(r.tank)JN.tankJn=r.tank;if(r.sauber)JN.sauberJn=r.sauber;VERSP_AN=!!r.versp;VERSP_HAND=r.verspB!=null?r.verspB:null;E_AN=new Set(r.an||[]);E_KM_HAND=!!r.hand;E_ZURUECK=r.zur==null?null:r.zur;if(E_FEST&&r.verspAus)E_FEST.verspAus=true;if(E_AN.size)$("eExtraW").open=true;eExtraZeichnen()}schadenZeigen();try{rRechne(false)}catch(e){}}}finally{protLaedt=false}}
+// Nach jedem Holen des Entwurfs (auch wenn er fehlt oder verworfen wurde): Unterschriften von diesem Gerät zurück ins Feld (29.11.2026)
+{const _ph=protHolen;protHolen=function(){_ph.apply(this,arguments);try{const v=aktuell();if(v&&["uebergabe","rueckgabe"].includes(SICHT))padLokalHolen(v,SICHT)}catch(e){}}}
 // Kommt vom anderen Gerät ein neuerer Stand derselben Übergabe oder Rückgabe, und hier wurde seitdem nichts getippt: übernehmen
 window.addEventListener("mietix-abgleich",e=>{if(!(e.detail||[]).includes("mietixStand")||!["uebergabe","rueckgabe"].includes(SICHT)||UG)return;const v=aktuell();if(!v)return;
   const key=v.nr+"|"+SICHT,d=protAlle()[key];if(!d||d.geraet===GERAET||(d.zeit||0)<=(PROT_GELADEN[key]||0)||(d.zeit||0)<=PROT_LOKAL)return;
