@@ -2830,7 +2830,7 @@ if(!pad("padSV"))f.push(["padSV","Unterschrift Überlassungserklärung"])}}
   if(SICHT==="rueckgabe"){const neu=v.status!=="zurück",uR=pad("padR")||verwOk("padR");
     if(neu){if(!v.ueb)f.push(["schritte","erst die Übergabe"]);if(!w("rKm"))f.push(["rKm","Kilometerstand"]);else if(zahl($("rKm").value)===null)f.push(["rKm","Kilometerstand als Zahl"]);
       else{const ab=$("rKmAb"),fd=$("rKmAbFeld");   // 29.11.2026 Baran: korrigierter Übergabe-Stand muss gelten, Feld zum Korrigieren zeigen, 20.000-km-Sperre raus
-        if(ab&&fd&&fd.classList.contains("versteckt")&&zahl((v.ueb||{}).km)!==null)ab.value=kmText(v.ueb.km);
+        if(ab&&fd&&fd.classList.contains("versteckt")&&zahl((v.ueb||{}).km)!==null&&zahl(ab.value)!==zahl(v.ueb.km)){ab.value=kmText(v.ueb.km);setTimeout(()=>rRechne(true),0)}   // alter Wert aus dem Entwurf: gefahrene km und Mehrkilometer neu rechnen
         const ku=ab&&zahl(ab.value)!==null?zahl(ab.value):zahl((v.ueb||{}).km),kr=zahl($("rKm").value);
         if(ku!==null&&fd&&(kr<ku||kr-ku>20000))fd.classList.remove("versteckt");
         if(ku!==null&&kr<ku)f.push(["rKmAb","km-Stand ist kleiner als bei der Übergabe. Bitte den Kilometerstand bei Übergabe oder jetzt korrigieren."])}
