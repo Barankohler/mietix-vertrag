@@ -1569,8 +1569,12 @@ window.mxZahlung={storno,anfragePosten,geh,oeffne,verlInRest,posten,gespeichert,
     <label>Ort der Rückgabe</label><input id="rOrt"></div>
   </div>
   <!-- Mehrkilometer und Abrechnung mit der Kaution, eine Rechnung (Baran 04.11.2026, Bild Mietix_Vorschlag_Rueckgabe_Abrechnung) -->
-  <div class="karte"><h2>Mehrkilometer</h2><div class="abZ" id="mkZeile"></div>
-    <div class="zwei"><div><label>Preis je Kilometer €</label><input id="eSatz" inputmode="decimal"></div><div><label>Betrag €, änderbar</label><input id="eKmB" inputmode="decimal"></div></div></div>
+  <!-- Gefahren und Mehrkilometer mit einem Tipp änderbar, von Hand Eingetragenes sichtbar mit „Neu rechnen“ (01.12.2026, Regel 15) -->
+  <div class="karte"><h2>Mehrkilometer</h2><div class="abZ" id="mkZeile" role="button" tabindex="0" style="cursor:pointer"></div>
+    <div class="versteckt" id="mkEdit"><div class="zwei"><div><label for="mkGef">Gefahren km</label><input id="mkGef" inputmode="numeric" autocomplete="off" data-einheit="km"></div><div><label for="mkMehr">Mehrkilometer</label><input id="mkMehr" inputmode="numeric" autocomplete="off" data-einheit="km"></div></div></div>
+    <div class="hinweis versteckt" id="mkHand"></div>
+    <div class="zwei"><div><label>Preis je Kilometer €</label><input id="eSatz" inputmode="decimal"></div><div><label>Betrag €, änderbar</label><input id="eKmB" inputmode="decimal"></div></div>
+    <div class="hinweis versteckt" id="eKmHand">Betrag von Hand eingetragen. <a href="#" id="eKmNeu">Neu rechnen</a></div></div>
   <div class="karte versteckt" id="rOffen"></div>
   <div class="karte versteckt"><h2>Mieter und Vermieter</h2><div class="info" id="rMieter"></div></div>
   <div class="kurz grossKurz" id="krZust"><span></span><a href="#">ändern</a></div><div id="wrZust"><div class="karte"><h2>Fahrzeugzustand</h2><label>Außen</label><div class="chips" data-gruppe="r_aussen"><div class="chip an" data-v="sauber">sauber</div><div class="chip" data-v="leicht">leicht verschmutzt</div><div class="chip" data-v="stark">stark verschmutzt</div></div><label>Innenraum</label><div class="chips" data-gruppe="r_innen"><div class="chip an" data-v="sauber">sauber</div><div class="chip" data-v="leicht">leicht verschmutzt</div><div class="chip" data-v="stark">stark verschmutzt</div></div><label>Tankfüllung</label><div class="chips" data-gruppe="r_tank"><div class="chip" data-v="leer">leer</div><div class="chip" data-v="viertel">¼</div><div class="chip" data-v="halb">½</div><div class="chip" data-v="dreiviertel">¾</div><div class="chip an" data-v="voll">voll</div></div></div><div class="karte"><h2>Folgendes wurde zurückgegeben</h2><div class="hinweis" style="margin-top:0">Fahrzeugschlüssel, Fahrzeugschein (Kopie), Schadensprotokoll, Warnweste, Warndreieck, Verbandskasten, Betriebsanleitung</div><div class="chips" data-gruppe="r_gegen"><div class="chip an" data-v="ja">vollständig zurückgegeben</div><div class="chip" data-v="nein">Abweichungen/Sonstiges</div></div><input id="rAbw" placeholder="Abweichungen/Sonstiges" style="margin-top:8px"></div><div class="karte"><h2>Reifen und Felgen</h2><label>Bereifung</label><div class="chips" data-gruppe="r_reifen"><div class="chip" data-v="sommer">Sommerreifen</div><div class="chip" data-v="winter">Winterreifen</div><div class="chip" data-v="ganzjahr">Ganzjahresreifen</div></div><div class="chips" style="margin-top:7px"><div class="chip" id="rReserve">Reserverad</div></div><label>Felgen</label><div class="chips" data-gruppe="r_felgen"><div class="chip an" data-v="alu">Alu</div><div class="chip" data-v="stahl">Stahl</div></div><label>Reifenmarke/-größe</label><input id="rMarke"><a href="#" class="mehrLink" data-auf="rProfilW">+ Profiltiefe eintragen</a><div id="rProfilW" class="versteckt"><label>Profiltiefe in mm</label><div class="vier"><input id="rVL" placeholder="VL" inputmode="decimal"><input id="rVR" placeholder="VR" inputmode="decimal"><input id="rHL" placeholder="HL" inputmode="decimal"><input id="rHR" placeholder="HR" inputmode="decimal"></div></div></div></div>
@@ -1820,12 +1824,13 @@ $("ugFertig").onclick=()=>{if(!UG)return;let daten="";
         if(!NEU&&$("nr").value.trim()===f.nr){if(LADE&&LADE.nr===f.nr)LADE.u=daten;PAD.padV.setzen(daten);setzeAn("avbHaken",true);standMerken()}}
       else if(padId==="regelnDirekt"){if(WAHL!==f.nr){FOLGE=null;return}
         aendere(v=>{v.regeln={unterschrift:daten,unterschriftVermieter:vermieterUnterschrift(),am:new Date().toISOString(),datum:heuteDe(),stand:REGELN_STAND}})}
-      else{PAD[padId].setzen(daten);protMerken()}}
+      else{PAD[padId].setzen(daten);protMerken();jetztSichern()}}
     catch(x){FOLGE=null;nichtGespeichert(x);return}
     f.fertig.push(f.liste[f.i][1]);f.i++;setTimeout(folgeWeiter,300);return}
   if(["vertrag","uebergabe","rueckgabe"].includes(SICHT))setTimeout(()=>{schritte();hauptText()},50);
   if(daten){PAD[padId].setzen(daten);if(padId==="padVM"){try{localStorage.setItem("mietixUnterschriftVermieter",daten)}catch(e){}vmGemeinsam(daten);VM_AUF=false;setTimeout(()=>{vmStand();vmKarte()},100);meldung("Unterschrift gespeichert")}
-    if(padId==="padV"&&typeof entwurfMerken==="function")entwurfMerken()}else meldungRot(PAD[padId]&&PAD[padId].wert()?"Nichts Neues unterschrieben, die bisherige Unterschrift bleibt.":"Nichts unterschrieben.")};   // Unterschrift landet sofort im Entwurf (30.10.2026)
+    if(padId==="padV"&&typeof entwurfMerken==="function")entwurfMerken();
+    if(["uebergabe","rueckgabe"].includes(SICHT))protMerken();jetztSichern()}else meldungRot(PAD[padId]&&PAD[padId].wert()?"Nichts Neues unterschrieben, die bisherige Unterschrift bleibt.":"Nichts unterschrieben.")};   // Unterschrift landet sofort im Entwurf (30.10.2026)
 // Die 6 Regeln (09.11.2026, Baran): vor jeder Übergabe vorlesen, der Kunde unterschreibt. Wortlaut von Baran freigegeben, Regel 6 vor dem ersten Einsatz mit dem Anwalt abstimmen.
 const REGELN_STAND="12.11.2026";   // Regel 6 neu, Wortlaut vom Anwalt, von Baran freigegeben (12.11.2026): immer zuerst Mietix anrufen
 const REGELN=[
@@ -2182,18 +2187,25 @@ function entwurfJetzt(){entwurfTimer=null;ungespeichertZeigen();if(!NEU){try{loc
   try{localStorage.setItem("mietixEntwurfVertrag",JSON.stringify(e))}catch(x){}}
 function entwurfMerken(){if(entwurfAus||SICHT!=="vertrag")return;clearTimeout(entwurfTimer);entwurfTimer=setTimeout(entwurfJetzt,300)}
 addEventListener("pagehide",()=>{if(entwurfTimer){clearTimeout(entwurfTimer);entwurfJetzt()}});   // sofort weggewischt: die letzten Zeichen bleiben (05.11.2026)
+// Sofort sichern (29.11.2026, Herr Köhler: jedes Feld und jede Unterschrift muss Neuladen, Zurück, App-Wechsel und leeren Akku überstehen):
+// nach jeder Unterschrift und sobald die Seite verdeckt wird (App-Wechsel, Sperre, Zurück), ohne die übliche kurze Wartezeit
+function jetztSichern(){try{if(entwurfTimer){clearTimeout(entwurfTimer);entwurfJetzt()}}catch(e){}try{if(typeof protOffen==="function"){clearTimeout(protTimer);protOffen()}}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)jetztSichern()});addEventListener("pagehide",jetztSichern);
 // Änderungen an einem schon gespeicherten Mietvertrag: Entwurf je Nummer (1.11.2026, Baran: nichts darf verloren gehen)
 const ALT_K=nr=>"mietixEntwurfAlt:"+nr;
-function altMerken(){const v=aktuell();if(!v||!bearbeitet())return;try{if(ungespeichert()){const e=entwurfSchnappschuss();delete e.u;localStorage.setItem(ALT_K(v.nr),JSON.stringify(e))}/* ohne Unterschrift-Bild (Speicher, iPad) */else localStorage.removeItem(ALT_K(v.nr))}catch(x){}}
+// Neue, noch nicht gespeicherte Unterschrift kommt mit (29.11.2026, vorher bewusst ohne Bild: dann war sie nach dem Neuladen weg). Sonst ohne Bild (Speicher, iPad)
+const uNeu=()=>{const v=aktuell(),u=PAD.padV?PAD.padV.wert():"";return!!(v&&u&&u!==(v.unterschrift||""))};
+function altMerken(){const v=aktuell();if(!v||!bearbeitet())return;try{const un=uNeu();if(ungespeichert()||un){const e=entwurfSchnappschuss();if(!un)delete e.u;localStorage.setItem(ALT_K(v.nr),JSON.stringify(e))}else localStorage.removeItem(ALT_K(v.nr))}catch(x){}}
 function altWeg(nr){try{localStorage.removeItem(ALT_K(nr))}catch(x){}}
 try{Object.keys(localStorage).filter(k=>k.startsWith("mietixEntwurfAlt:")).forEach(k=>{let e=null;try{e=JSON.parse(localStorage.getItem(k))}catch(x){}
-  if(!e||!e.zeit||Date.now()-new Date(e.zeit).getTime()>48*3600e3||e.u)localStorage.removeItem(k)})}catch(x){}   // alte Entwürfe aufräumen
+  if(!e||!e.zeit||Date.now()-new Date(e.zeit).getTime()>48*3600e3)localStorage.removeItem(k)})}catch(x){}   // alte Entwürfe aufräumen (mit neuer Unterschrift bleiben sie, 29.11.2026)
 function altHolen(v){let e=null;try{e=JSON.parse(localStorage.getItem(ALT_K(v.nr))||"null")}catch(x){}
   if(!e||!e.f||e.f.nr!==v.nr||Date.now()-new Date(e.zeit).getTime()>48*3600e3){altWeg(v.nr);return}
   const g=v.geaendert&&v.geaendert.am;if(g&&g>e.zeit){altWeg(v.nr);return}   // auf einem anderen Gerät neuer gespeichert: alter Entwurf gilt nicht mehr
   entwurfAus=true;Object.keys(e.f).forEach(id=>{const el=$(id);if(el&&id!=="nr"&&e.f[id]!==undefined)el.value=e.f[id]});
   Object.keys(e.chips||{}).forEach(k=>{if(gruppe(k))gs(k,e.chips[k])});
-  restVonHand=restVonHand||restHandPruef();summe();entwurfAus=false;if(!ungespeichert()){altWeg(v.nr);return}
+  if(e.u&&PAD.padV&&e.u!==(v.unterschrift||""))PAD.padV.setzen(e.u);   // neue Unterschrift aus dem Entwurf (29.11.2026)
+  restVonHand=restVonHand||restHandPruef();summe();entwurfAus=false;if(!ungespeichert()&&!uNeu()){altWeg(v.nr);return}
   ungespeichertZeigen();setTimeout(()=>meldung("Deine nicht gespeicherten Änderungen an Mietvertrag "+v.nr+" sind wieder da"),300)}
 function entwurfWeg(){clearTimeout(entwurfTimer);entwurfTimer=null;try{localStorage.removeItem("mietixEntwurfVertrag")}catch(x){}$("entwurf").classList.add("versteckt")}
 ["input","change","click","wahl"].forEach(ev=>$("s_vertrag").addEventListener(ev,entwurfMerken,true));
@@ -2697,9 +2709,10 @@ function formularLaden(erzwingen){const v=aktuell();if(!v)return;
     protokollSetzen("r",Object.assign({aussen:"sauber",innen:"sauber",tank:"voll",gegen:"ja",fotos:"ja",
       reifen:u.reifen||uebStandard(v).reifen,felgen:u.felgen||"alu",reserve:u.reserve,marke:u.marke,profil:u.profil},v.rueck||{}));
     gs("r_auff",r.auff||"nein");$("rBem").value=r.bem||"";PAD.padR.setzen(r.unterschrift||"");verwSetzen("padR",(r.verweigert||{}).am||"");
-    const ea=v.endabrechnung||{};$("eSatz").value=ea.satz!=null?eur(ea.satz):(v.mehrkm||"1,99");E_ZURUECK=null;E_FEST=v.endabrechnung?{nr:v.nr,tank:ea.tank,liter:ea.liter,versp:ea.versp}:null;E_KM_HAND=ea.kmB!=null&&Math.round(ea.kmB)!==Math.round((+ea.mehrkm||0)*(+ea.satz||0));$("eKmB").value=E_KM_HAND?eur(ea.kmB):"";
+    const ea=v.endabrechnung||{};$("eSatz").value=ea.satz!=null?eur(ea.satz):(v.mehrkm||"1,99");E_ZURUECK=null;E_FEST=v.endabrechnung?{nr:v.nr,tank:ea.tank,liter:ea.liter,versp:ea.versp}:null;E_KM_HAND=ea.kmBHand!=null?!!ea.kmBHand:ea.kmB!=null&&Math.round(ea.kmB)!==Math.round((+ea.mehrkm||0)*(+ea.satz||0));$("eKmB").value=E_KM_HAND?eur(ea.kmB):"";
     $("eAuf").value=ea.aufWahl!=null?ea.aufWahl:"";$("eAufFrei").value=ea.aufWahl==="frei"&&ea.auf?eur(ea.auf):"";eExtraSetzen(ea.extra);
-    rRechne(false)}
+    R_HAND={gef:!!r.gefHand,mehr:!!r.mehrHand};E_SATZ_HAND=ea.satz!=null&&zahl(v.mehrkm)!==null&&Math.abs(+ea.satz-zahl(v.mehrkm))>0.0001;$("mkEdit").classList.add("versteckt");
+    rRechne(true)}
   if(SICHT==="schaden"){const s=v.schaden||{};$("sInfo").innerHTML=mieterInfo(v)+"<br>"+fzInfo(v)+"<br>FIN: "+(v.fin||"");
     $("sKm").value=kmText(s.km||(v.rueck&&v.rueck.km)||"");$("sD").value=s.datum||iso(new Date());$("sU").value=s.uhr||jetztUhr();
     $("sOrt").value=s.ort||ORT;$("sOrtFz").value=s.ortFz||"";$("sArt").value=s.art||"";
@@ -2712,13 +2725,18 @@ function formularLaden(erzwingen){const v=aktuell();if(!v)return;
     const kf=String(v.kfz||"").split(",").map(x=>x.trim()).filter(Boolean),einTeil=kf.length===1?kf[0]:"",istKz=/^[A-ZÄÖÜ]{1,3}[ -]+[A-Z]{1,2}[ -]*\d{1,4}[EH]?$/i.test(einTeil);
     $("vModell").value=s.modell||(kf.length>1?kf[0]:(einTeil&&!istKz?einTeil:""));$("vKz").value=s.kz||(kf.length>1?kf.slice(1).join(", "):(istKz?einTeil.toUpperCase():""));$("vFin").value=s.fin||"";$("vWert").value=s.wert||"";
     const neuSv=!v.sv;setzeAn("vSchein",neuSv?true:s.schein);setzeAn("vBrief",neuSv?true:s.brief);$("vSchluessel").value=s.schluessel||(neuSv?"1":"");PAD.padSV.setzen(s.unterschrift||"");setzeAn("svBestaetigt",neuSv?true:(s.bestaetigt||!!s.unterschrift))}}
+// Eine Quelle (01.12.2026, Herr Köhler: „Vertrag, Protokolle, alles verbunden … wenn ich da was ändere, ändert es auch da ab“; Fund 818 statt 18 Mehrkilometer):
+// Übergabe-km aus der Übergabe, inklusive km und Preis je km aus dem Mietvertrag, jedes Mal frisch. Nur ausdrücklich von Hand Eingetragenes bleibt (R_HAND, E_SATZ_HAND, E_KM_HAND).
+let R_HAND={gef:false,mehr:false},E_SATZ_HAND=false;
 function rRechne(schreiben){const v=aktuell();if(!v)return;
+  {const ub=zahl((v.ueb||{}).km);if(ub!==null&&$("rKmAbFeld").classList.contains("versteckt")&&document.activeElement!==$("rKmAb"))$("rKmAb").value=kmText(ub)}
+  if(!E_SATZ_HAND&&document.activeElement!==$("eSatz")){const s=zahl(v.mehrkm);if(s!==null)$("eSatz").value=eur(s)}
   const km=zahl($("rKm").value),ab=zahl($("rKmAb").value),frei=zahl(v.freikm),satz=zahl($("eSatz").value)!==null?zahl($("eSatz").value):(zahl(v.mehrkm)||0);   // getippte 0 gilt wie in eWerte (Fehlerliste F70, 24.11.2026)
-  if(km===null||ab===null){$("rErgebnis").textContent="Kilometerstand eintragen, gefahrene km und Mehrkilometer rechnen sich.";return}
-  const gef=Math.max(0,km-ab),mehr=frei===null?0:Math.max(0,gef-frei);
-  if(schreiben!==false){$("rGef").value=kmText(gef);if(frei!==null)$("rMehr").value=kmText(mehr)}   // ohne Inklusive km bleibt ein von Hand eingetragener Wert (Fehlerliste F19, 24.11.2026)
+  if((km===null||ab===null)&&!R_HAND.gef){$("rErgebnis").textContent="Kilometerstand eintragen, gefahrene km und Mehrkilometer rechnen sich.";eRechne();return}
+  const gH=R_HAND.gef&&zahl($("rGef").value)!==null,gef=gH?zahl($("rGef").value):Math.max(0,km-ab),mR=frei===null?null:Math.max(0,gef-frei),mH=R_HAND.mehr&&zahl($("rMehr").value)!==null,mehr=mH?zahl($("rMehr").value):(mR===null?(zahl($("rMehr").value)||0):mR);
+  if(schreiben!==false){if(!gH)$("rGef").value=kmText(gef);if(!mH&&mR!==null)$("rMehr").value=kmText(mR)}   // ohne Inklusive km bleibt ein von Hand eingetragener Wert (Fehlerliste F19, 24.11.2026)
   $("rErgebnis").innerHTML=kmText(gef)+" km gefahren"+(frei!==null?", inklusive waren "+kmText(frei)+" km.":".")+"<br>"+
-    (frei===null?"<span style='color:var(--rot)'>Im Mietvertrag fehlen die inklusive km. Mehrkilometer bitte von Hand eintragen.</span>":mehr?"<span style='color:var(--rot)'>"+kmText(mehr)+" Mehrkilometer × "+eur(satz)+" € = "+eur(mehr*satz)+" €</span>":"Keine Mehrkilometer.");   // nie still „Keine Mehrkilometer“ (F19)
+    (frei===null?"<span style='color:var(--rot)'>Im Mietvertrag fehlen die inklusive km. Mehrkilometer bitte von Hand eintragen.</span>":mehr?"<span style='color:var(--rot)'>"+kmText(mehr)+" Mehrkilometer × "+eur(satz)+" € = "+eur(Math.round(mehr*satz))+" €</span>":"Keine Mehrkilometer.");   // nie still „Keine Mehrkilometer“ (F19)
   eRechne()}
 $("rKm").addEventListener("input",()=>rRechne(true));$("rKmAb").addEventListener("input",()=>rRechne(true));
 
@@ -2747,6 +2765,8 @@ function eWerte(){const mehr=zahl($("rMehr").value)||0,satz=zahl($("eSatz").valu
   return{mehr,satz,auf,kmB,liter,tank,versp,extra,summe:c(kmB+auf+tank+versp+ex)}}
 function eRechne(){const e=eWerte();eVorabZeichnen();if(!E_KM_HAND&&document.activeElement!==$("eKmB"))$("eKmB").value=e.kmB?eur(e.kmB):"";
   {const v=aktuell();const fr=v?zahl(v.freikm):null,gf=zahl($("rGef").value);$("mkZeile").innerHTML=gf===null?'<span><b>Erst den Kilometerstand eintragen</b></span>':'<span><b>Gefahren '+kmText(gf)+' km</b>'+(fr!==null?'<i>inklusive waren '+kmText(fr)+' km</i>':'<i style="color:var(--rot)">inklusive km fehlen im Mietvertrag, Mehrkilometer von Hand</i>')+'</span><em>'+(e.mehr?kmText(e.mehr)+" km":"keine")+'</em>'}
+  {const vS=zahl((aktuell()||{}).mehrkm),h=[R_HAND.gef?"gefahrene km":"",R_HAND.mehr?"Mehrkilometer":"",E_SATZ_HAND?"Preis je km"+(vS!==null?" (Mietvertrag "+eur(vS)+" €)":""):""].filter(Boolean);$("mkHand").classList.toggle("versteckt",!h.length);
+   if(h.length)$("mkHand").innerHTML="Von Hand eingetragen: "+h.join(" und ")+'. <a href="#" id="mkNeu">Neu rechnen</a>';$("eKmHand").classList.toggle("versteckt",!E_KM_HAND)}
   $("eErgebnis").classList.add("versteckt");
   $("eErgebnis").innerHTML="Endabrechnung:<br>"
     +(e.mehr?kmText(e.mehr)+" Mehrkilometer × "+eur(e.satz)+" € = "+eur(e.kmB)+" €<br>":e.kmB?"Mehrkilometer (von Hand): "+eur(e.kmB)+" €<br>":"Keine Mehrkilometer.<br>")
@@ -2759,7 +2779,16 @@ function eRechne(){const e=eWerte();eVorabZeichnen();if(!E_KM_HAND&&document.act
     // Miete noch offen bei der Rückgabe sichtbar (01.11.2026, Baran: steht nicht mehr auf der Startseite, hier übersichtlich)
     +(()=>{const v=aktuell(),o=v?offenBetrag(v):0;return o>0?'<div style="margin-top:10px;padding-top:10px;border-top:1px solid #EFEFF2;color:#C4161C">Außerdem noch offen: Miete '+eur(o)+' € (in der Übersicht als bezahlt eintragen)</div>':""})();
   $("eKopieren").classList.toggle("versteckt",!e.summe);if(SICHT==="rueckgabe")rOffenZeigen()}
-$("eSatz").addEventListener("input",()=>rRechne(false));$("eAufFrei").addEventListener("input",eRechne);
+$("eSatz").addEventListener("input",()=>{const v=aktuell(),z=zahl($("eSatz").value);E_SATZ_HAND=!(v&&z!==null&&zahl(v.mehrkm)!==null&&Math.abs(z-zahl(v.mehrkm))<0.0001);rRechne(true)});
+// Gefahren und Mehrkilometer: Tipp auf die Zeile öffnet die zwei Felder; „Neu rechnen“ nimmt alles von Hand Eingetragene zurück (01.12.2026)
+function mkAuf(){const e=$("mkEdit"),auf=e.classList.contains("versteckt");e.classList.toggle("versteckt",!auf);if(auf){$("mkGef").value=$("rGef").value;$("mkMehr").value=$("rMehr").value;$("mkGef").focus()}}
+$("mkZeile").addEventListener("click",mkAuf);$("mkZeile").addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();mkAuf()}});
+$("mkGef").addEventListener("input",()=>{const z=zahl($("mkGef").value);R_HAND.gef=$("mkGef").value.trim()!==""&&z!==null;$("rGef").value=R_HAND.gef?kmText(z):"";rRechne(true);if(!R_HAND.mehr)$("mkMehr").value=$("rMehr").value});
+$("mkMehr").addEventListener("input",()=>{const z=zahl($("mkMehr").value);R_HAND.mehr=$("mkMehr").value.trim()!==""&&z!==null;if(R_HAND.mehr)$("rMehr").value=kmText(z);rRechne(true)});
+function kmNeuRechnen(e,nurBetrag){if(e)e.preventDefault();if(nurBetrag){E_KM_HAND=false;$("eKmB").value=""}else{R_HAND={gef:false,mehr:false};E_SATZ_HAND=false;$("mkEdit").classList.add("versteckt")}rRechne(true);try{protMerken()}catch(x){}meldung("Neu gerechnet")}
+document.addEventListener("click",e=>{const t=e.target&&e.target.closest&&e.target.closest("#mkNeu,#eKmNeu");if(t)kmNeuRechnen(e,t.id==="eKmNeu")});
+window.addEventListener("mietix-abgleich",e=>{if(SICHT==="rueckgabe"&&(e.detail||[]).includes("mietixVorgaenge"))try{rRechne(true)}catch(x){}});   // Vertrag oder Übergabe auf einem anderen Gerät geändert: Rückgabe zieht mit
+$("eAufFrei").addEventListener("input",eRechne);
 ["eSonstT","eSonstB"].forEach(i=>$(i).addEventListener("input",eRechne));eExtraZeichnen();
 $("eAuf").addEventListener("change",eRechne);$("rMehr").addEventListener("input",eRechne);$("rGef").addEventListener("input",eRechne);
 // Endabrechnung als Text, gesendet über das Knopf-Paar (02.11.2026)
@@ -2877,6 +2906,21 @@ const papierVergleich=o=>JSON.stringify(Object.keys(o||{}).filter(k=>!PAPIER_OHN
 function papierStand(alt,neu){alt=alt||{};const a=alt.unterschrift||(alt.verweigert||{}).am||"",n=neu.unterschrift||(neu.verweigert||{}).am||"",bleibt=!!n&&a===n,h=heuteDe();
   neu.ortDatum=bleibt?(alt.ortDatum||h):h;if(n&&(!bleibt||alt.um))neu.um=bleibt?alt.um:new Date().toISOString();   // Uhrzeit der Unterschrift für den Stand (06.11.2026, Baran)
   if(alt.geaendertAm&&bleibt)neu.geaendertAm=alt.geaendertAm;if(bleibt&&alt.ortDatum&&alt.ortDatum!==h&&papierVergleich(alt)!==papierVergleich(neu))neu.geaendertAm=h;return neu}
+// Gefahrene km und Mehrkilometer einer gespeicherten Rückgabe aus den aktuellen Werten (Übergabe-km, Rückgabe-km, inklusive km, Preis je km).
+// Von Hand Eingetragenes (gefHand, mehrHand, Betrag ungleich km × Preis) bleibt. Rückgabe: true = geändert, "rot" = Kaution schon abgerechnet, sonst false (01.12.2026)
+function kmNachziehen(v,satzAlt){if(satzAlt===undefined)satzAlt=zahl(v.mehrkm);const r=v.rueck;if(!r)return false;const km=zahl(r.km),ab=zahl((v.ueb||{}).km);if(km===null||ab===null)return false;
+  const frei=zahl(v.freikm),gef=r.gefHand&&zahl(r.gefahren)!==null?zahl(r.gefahren):Math.max(0,km-ab),mehr=r.mehrHand&&zahl(r.mehrkm)!==null?zahl(r.mehrkm):frei===null?zahl(r.mehrkm):Math.max(0,gef-frei);
+  const ea=v.endabrechnung,satzN=zahl(v.mehrkm),neuG=kmText(gef),neuM=mehr===null?r.mehrkm:kmText(mehr);
+  const satz=ea&&ea.satz!=null?+ea.satz:(satzN||0),hand=!!ea&&(ea.kmBHand!=null?!!ea.kmBHand:ea.kmB!=null&&Math.round(+ea.kmB)!==Math.round((+ea.mehrkm||0)*satz));
+  const satzNeu=ea&&satzN!==null&&(ea.satz==null||satzAlt==null||Math.abs(+ea.satz-satzAlt)<0.0001)?satzN:satz;   // Preis je km folgt dem Vertrag, außer er war in der Rückgabe anders getippt
+  const kmBneu=ea&&!hand?Math.round((mehr||0)*satzNeu):ea?+ea.kmB:0,geld=!!ea&&(+ea.mehrkm!==(mehr||0)||(!hand&&(+ea.kmB!==kmBneu||+ea.satz!==satzNeu)));
+  if(neuG===r.gefahren&&neuM===r.mehrkm&&!geld)return false;
+  if(v.kautionRueck&&geld)return "rot";
+  r.gefahren=neuG;r.mehrkm=neuM;if((r.unterschrift||r.verweigert)&&r.ortDatum)r.geaendertAm=heuteDe();   // unterschriebenes Papier: „geändert am“ in der App wie bei papierStand, Tag der Unterschrift bleibt
+  if(ea){if(!hand){const alt=Math.round(+ea.summe||0);ea.summe=Math.round(alt-(+ea.kmB||0)+kmBneu);ea.kmB=kmBneu;ea.satz=satzNeu;
+      if(ea.bezahlt&&ea.summe!==alt){ea.bezahlt=Object.assign({},ea.bezahlt);if(ea.bezahlt.betrag==null)ea.bezahlt.betrag=alt;if(+ea.bezahlt.betrag===ea.summe)delete ea.bezahlt.betrag}}
+    ea.mehrkm=mehr||0}
+  return true}
 function papierkorbFassung(v,text){const pk=lies("mietixPapierkorb",[]);pk.push({id:"mietixVorgaenge:"+v.nr+":"+Date.now(),ablage:"mietixVorgaenge",schluessel:v.nr,eintrag:JSON.parse(JSON.stringify(v)),zeit:new Date().toISOString(),text});localStorage.setItem("mietixPapierkorb",JSON.stringify(pk))}
 function sAnerkanntZeigen(){const e=$("sAnerkannt");if(!e)return;e.textContent=PAD.padS&&PAD.padS.wert()?"✓ „Erkennt an“ ist mit der Unterschrift angekreuzt.":VERW.padS?"„Erkennt an“ bleibt leer, weil der Kunde die Unterschrift verweigert.":"„Erkennt an“ wird mit der Unterschrift angekreuzt."}
 function gesperrtMeldung(f){if(f.some(x=>x[0]==="modell"))$("autoZeile").classList.add("fehlt");f.forEach(x=>{const g=gruppe(x[0]);if(g)g.classList.add("fehlt")});hinZu(f[0][0]);meldungRot("Noch fehlt: "+f.map(x=>x[1]).join(", "))}
@@ -2948,6 +2992,10 @@ function vertragSpeichern(){if($("haupt").textContent==="Wird gespeichert …")r
     if(altV.schaden){const s=altV.schaden,kn=v.zahlung.kaut.betrag,sbNeu=v.sb!==altV.sb&&v.sb!==s.sb,kNeu=mitGeld(s.kaution)&&kn!==((altV.zahlung||{}).kaut||{}).betrag&&kn!==s.betrag;
       if((sbNeu||kNeu)&&confirm("Die Schadensanerkennung steht noch auf "+[sbNeu?"Selbstbeteiligung "+(s.sb||"leer")+" €":"",kNeu?"Kaution "+(s.betrag||"leer")+" €":""].filter(Boolean).join(" und ")+".\n\nOK = Schaden zieht mit\nAbbrechen = Schaden bleibt, wie er ist"))v.schaden=Object.assign({},s,sbNeu?{sb:v.sb}:{},kNeu?{betrag:kn}:{})}}
   // Datum neben der Unterschrift von Hand geändert (24.11.2026, buchungen_datum.py): gilt auf dem Papier, die Uhrzeit der Unterschrift behält ihre Zeit
+  // Inklusive km oder Preis je km geändert (01.12.2026): gespeicherte Rückgabe und Endabrechnung rechnen mit, solange die Kaution nicht abgerechnet ist
+  if(altV&&altV.rueck){const t=JSON.parse(JSON.stringify(Object.assign({},altV,{freikm:v.freikm,mehrkm:v.mehrkm}))),w=kmNachziehen(t,zahl(altV.mehrkm));
+    if(w==="rot")setTimeout(()=>meldungRot("Die Kaution ist schon abgerechnet. Mehrkilometer und Endabrechnung bleiben, bitte in der Rückgabe prüfen."),1600);
+    else if(w){v.rueck=t.rueck;if(t.endabrechnung)v.endabrechnung=t.endabrechnung;setTimeout(()=>meldung("Rückgabe neu gerechnet: "+t.rueck.mehrkm+" Mehrkilometer"),1600)}}
   // unterUmHand: merke() nimmt diesen Zeitpunkt auch bei einer neuen Unterschrift (sonst jetzt), damit Mappe und Papier denselben Tag zeigen
   {const hd=window.buUdDatum&&buUdDatum.hand?buUdDatum.hand("M"):null;if(hd){v.datum=hd.neu;const d=new Date(v.unterUm||(altV&&altV.unterUm)||Date.now());
     if(!isNaN(d)){const p=hd.neu.split(".");v.unterUm=v.unterUmHand=new Date(+p[2],+p[1]-1,+p[0],d.getHours(),d.getMinutes(),d.getSeconds()).toISOString()}}}
@@ -2988,7 +3036,7 @@ $("haupt").onclick=()=>{
   if((SICHT==="uebergabe"||SICHT==="rueckgabe")&&protWoanders())return;
   if(SICHT==="uebergabe"){if(!(aktuell()||{}).ueb)padsAusEntwurf();const f=fehltProtokoll();if(f.length){gesperrtMeldung(f);return}if(!zusatzGesehen())return}
   if(SICHT==="uebergabe"){if(!$("svSlot").classList.contains("versteckt"))svSpeichern();const v=aendere(v=>{v.ueb=papierStand(v.ueb,Object.assign(protokollLesen("u"),{km:$("uKm").value.trim(),datum:$("uD").value,
-      uhr:$("uU").value,ort:$("uOrt").value.trim(),bem:$("uBem").value.trim(),unterschrift:PAD.padU.wert()||padBleibt("padU",v.ueb),unterschriftVermieter:PAD.padU.wert()?vermieterUnterschrift():padBleibt("padU",v.ueb)?((v.ueb||{}).unterschriftVermieter||""):""}));v.ort=v.ueb.ort||v.ort;if(v.ueb.km)v.km=v.ueb.km;
+      uhr:$("uU").value,ort:$("uOrt").value.trim(),bem:$("uBem").value.trim(),unterschrift:PAD.padU.wert()||padBleibt("padU",v.ueb),unterschriftVermieter:PAD.padU.wert()?vermieterUnterschrift():padBleibt("padU",v.ueb)?((v.ueb||{}).unterschriftVermieter||""):""}));v.ort=v.ueb.ort||v.ort;if(v.ueb.km)v.km=v.ueb.km;if(v.rueck&&kmNachziehen(v)==="rot")setTimeout(()=>meldungRot("Die Kaution ist schon abgerechnet. Mehrkilometer bitte in der Rückgabe prüfen."),1600);
       {const hd=window.buUdDatum&&buUdDatum.hand?buUdDatum.hand("U"):null;if(hd&&v.regeln&&v.regeln.datum===hd.alt)v.regeln=Object.assign({},v.regeln,{datum:hd.neu})}});   // Mietregeln am selben Tag unterschrieben: ihr Datum geht mit (24.11.2026)
     lerneAuto(v.auto,{km:v.ueb.km,reifen:v.ueb.reifen,felgen:v.ueb.felgen,reserve:v.ueb.reserve,marke:v.ueb.marke,profil:v.ueb.profil});
     protWeg(v.nr,"uebergabe");GELADEN={};zeigeErsetzt("mappe");   // erledigtes Formular wird im Verlauf ersetzt, ein Zurück führt zur Liste
@@ -3003,10 +3051,10 @@ $("haupt").onclick=()=>{
       papierkorbFassung(vs,"Schadensanerkennung zu Mietvertrag "+vs.nr+": "+(vs.name||"")+" (ganzer Mietvertrag vor dem Löschen)");aendere(x=>{delete x.schaden});
       const k=kunden(),nm=window.mietixKunden&&window.mietixKunden.norm,sn=(nm&&Object.keys(k).find(n=>nm(n)===nm(vs.name)))||vs.name;if(k[sn]&&k[sn].schadenOffen){delete k[sn].schadenOffen;schreib("mietixKunden",k)}}}
     if(gw("r_auff")==="ja")schadenSpeichern();
-    let kautRot="";const v=aendere(v=>{v.rueck=papierStand(v.rueck,Object.assign(protokollLesen("r"),{km:$("rKm").value.trim(),gefahren:$("rGef").value.trim(),mehrkm:$("rMehr").value.trim(),
+    let kautRot="";const v=aendere(v=>{v.rueck=papierStand(v.rueck,Object.assign(protokollLesen("r"),R_HAND.gef?{gefHand:true}:{},R_HAND.mehr?{mehrHand:true}:{},{km:$("rKm").value.trim(),gefahren:$("rGef").value.trim(),mehrkm:$("rMehr").value.trim(),
       datum:$("rD").value,uhr:$("rU").value,ort:$("rOrt").value.trim(),auff:gw("r_auff"),bem:$("rBem").value.trim(),unterschrift:PAD.padR.wert()||(verwOk("padR")?"":padBleibt("padR",v.rueck)),unterschriftVermieter:(PAD.padR.wert()||verwOk("padR"))?vermieterUnterschrift():padBleibt("padR",v.rueck)?((v.rueck||{}).unterschriftVermieter||""):"",verweigert:verwOk("padR")?{am:VERW.padR}:null}));
       if($("rKmAb").value.trim()){v.ueb=v.ueb||{};v.ueb.km=$("rKmAb").value.trim()}v.status="zurück";
-      const e=eWerte(),eAlt=v.endabrechnung||{},eNeu={mehrkm:e.mehr,satz:e.satz,kmB:e.kmB,aufWahl:$("eAuf").value,auf:e.auf,liter:e.liter,tank:e.tank,versp:e.versp,extra:e.extra,summe:e.summe};if(eAlt.bezahlt){eNeu.bezahlt=Object.assign({},eAlt.bezahlt);if(+eAlt.summe!==e.summe){if(eNeu.bezahlt.betrag==null)eNeu.bezahlt.betrag=Math.round(+eAlt.summe||0);if(+eNeu.bezahlt.betrag===e.summe)delete eNeu.bezahlt.betrag}}   // Rückgabe nachträglich geändert (Fehlerliste F4, 24.11.2026): „bezahlt“ bleibt, mit dem schon bezahlten Betrag; der Unterschied steht einzeln offen oder als zu viel bezahlt (wie kostenAbgleichen)
+      const e=eWerte(),eAlt=v.endabrechnung||{},eNeu={mehrkm:e.mehr,satz:e.satz,kmB:e.kmB,kmBHand:!!E_KM_HAND,aufWahl:$("eAuf").value,auf:e.auf,liter:e.liter,tank:e.tank,versp:e.versp,extra:e.extra,summe:e.summe};if(eAlt.bezahlt){eNeu.bezahlt=Object.assign({},eAlt.bezahlt);if(+eAlt.summe!==e.summe){if(eNeu.bezahlt.betrag==null)eNeu.bezahlt.betrag=Math.round(+eAlt.summe||0);if(+eNeu.bezahlt.betrag===e.summe)delete eNeu.bezahlt.betrag}}   // Rückgabe nachträglich geändert (Fehlerliste F4, 24.11.2026): „bezahlt“ bleibt, mit dem schon bezahlten Betrag; der Unterschied steht einzeln offen oder als zu viel bezahlt (wie kostenAbgleichen)
       // Korrektur einer abgeschlossenen Rückgabe: solange die Kaution nicht ausgezahlt ist, rechnet die Abrechnung mit ihr neu, sonst roter Hinweis (09.11.2026)
       const ohneSch=gw("r_auff")!=="ja"&&!v.schaden,kr0=v.kautionRueck,anders=!!kr0&&+eAlt.summe!==e.summe;
       if(anders&&ohneSch&&kautNeuGeht(v)){if(+eAlt.summe!==e.summe)delete eNeu.bezahlt;kautRot=kautNeuRechnen(v,x=>{x.endabrechnung=eNeu})}   // mit der Kaution neu rechnen: wie bisher (F4 betrifft nur den Weg ohne Kautionsabrechnung)
@@ -3314,7 +3362,7 @@ function protSchnappschuss(sicht){const sec=$("s_"+sicht),f={},c={},a={},p={};
   // Leeres Feld löscht eine Unterschrift im Entwurf nur, wenn sie hier mit Absicht gelöscht wurde (29.11.2026, Unterschrift am iPad nach Neuladen weg:
   // ein zweites Gerät oder altes Fenster mit derselben Rückgabe ohne Unterschrift überschrieb den Entwurf)
   {const altP=((protAlle()[WAHL+"|"+sicht]||{}).p)||{};(PROT_PADS[sicht]||[]).forEach(k=>{if(!PAD[k])return;const w=PAD[k].wert();p[k]=w||(($(k)||{dataset:{}}).dataset.weg==="1"?"":(altP[k]||""))})}
-  const d={f,c,a,p,zeit:Date.now(),geraet:GERAET};if(sicht==="rueckgabe"){d.v={padR:VERW.padR,padS:VERW.padS};d.r={tank:JN.tankJn,sauber:JN.sauberJn,versp:VERSP_AN,verspB:VERSP_HAND,an:[...E_AN],hand:E_KM_HAND,zur:E_ZURUECK,verspAus:!!(E_FEST&&E_FEST.verspAus)}}return d}   // Nachtanken, Verspätung, Kosten-Knöpfe und getippte Beträge überstehen das Neuladen (09.11.2026)
+  const d={f,c,a,p,zeit:Date.now(),geraet:GERAET};if(sicht==="rueckgabe"){d.v={padR:VERW.padR,padS:VERW.padS};d.r={tank:JN.tankJn,sauber:JN.sauberJn,versp:VERSP_AN,verspB:VERSP_HAND,an:[...E_AN],hand:E_KM_HAND,zur:E_ZURUECK,verspAus:!!(E_FEST&&E_FEST.verspAus),rh:Object.assign({},R_HAND),sh:E_SATZ_HAND}}return d}   // Nachtanken, Verspätung, Kosten-Knöpfe und getippte Beträge überstehen das Neuladen (09.11.2026)
 function protMerken(){if(protLaedt||!["uebergabe","rueckgabe"].includes(SICHT)||!aktuell())return;const sicht=SICHT,nr=WAHL;
   PROT_LOKAL=Date.now();clearTimeout(protTimer);protOffen=()=>{protOffen=null;try{padLokalMerken(nr+"|"+sicht,sicht)}catch(e){}const d=protSchnappschuss(sicht),k=nr+"|"+sicht,fp=JSON.stringify(Object.assign({},d,{zeit:0}));
     if(PROT_FP_LETZT[k]===fp)return;PROT_FP_LETZT[k]=fp;   // nichts geändert (nur gewischt): nicht den ganzen Stand speichern (Fehlerliste F34, 24.11.2026)
@@ -3340,7 +3388,7 @@ function protHolen(){const v=aktuell();if(!v||!["uebergabe","rueckgabe"].include
 // Stand eines Protokolls ins Formular (aus dem Entwurf oder nach „Neu laden, Getipptes bleibt“, 11.11.2026)
 function protAnwenden(d){protLaedt=true;try{Object.entries(d.f||{}).forEach(([i,x])=>{if($(i))$(i).value=x});Object.entries(d.c||{}).forEach(([g,x])=>gs(g,x));
     Object.entries(d.a||{}).forEach(([i,x])=>setzeAn(i,x));Object.entries(d.v||{}).forEach(([k,x])=>verwSetzen(k,x));Object.entries(d.p||{}).forEach(([k,x])=>{if(PAD[k]&&x)PAD[k].setzen(x)});
-    if(SICHT==="rueckgabe"){const r=d.r;if(r){if(r.tank)JN.tankJn=r.tank;if(r.sauber)JN.sauberJn=r.sauber;VERSP_AN=!!r.versp;VERSP_HAND=r.verspB!=null?r.verspB:null;E_AN=new Set(r.an||[]);E_KM_HAND=!!r.hand;E_ZURUECK=r.zur==null?null:r.zur;if(E_FEST&&r.verspAus)E_FEST.verspAus=true;if(E_AN.size)$("eExtraW").open=true;eExtraZeichnen()}schadenZeigen();try{rRechne(false)}catch(e){}}}finally{protLaedt=false}}
+    if(SICHT==="rueckgabe"){const r=d.r;if(r){if(r.tank)JN.tankJn=r.tank;if(r.sauber)JN.sauberJn=r.sauber;VERSP_AN=!!r.versp;VERSP_HAND=r.verspB!=null?r.verspB:null;E_AN=new Set(r.an||[]);E_KM_HAND=!!r.hand;E_ZURUECK=r.zur==null?null:r.zur;if(E_FEST&&r.verspAus)E_FEST.verspAus=true;if(E_AN.size)$("eExtraW").open=true;eExtraZeichnen();R_HAND=Object.assign({gef:false,mehr:false},r.rh||{});if(r.sh!=null)E_SATZ_HAND=!!r.sh}schadenZeigen();try{rRechne(true)}catch(e){}}}finally{protLaedt=false}}   // frisch rechnen: alte Mehrkilometer im Entwurf gelten nicht (01.12.2026)
 // Nach jedem Holen des Entwurfs (auch wenn er fehlt oder verworfen wurde): Unterschriften von diesem Gerät zurück ins Feld (29.11.2026)
 {const _ph=protHolen;protHolen=function(){_ph.apply(this,arguments);try{const v=aktuell();if(v&&["uebergabe","rueckgabe"].includes(SICHT))padLokalHolen(v,SICHT)}catch(e){}}}
 // Kommt vom anderen Gerät ein neuerer Stand derselben Übergabe oder Rückgabe, und hier wurde seitdem nichts getippt: übernehmen
@@ -3431,7 +3479,7 @@ const VP_EW=nr=>"mietixFeld:verlPreis:"+nr,KV_EW=nr=>"mietixFeld:kosten:"+nr;let
 function ewLies(k){try{return JSON.parse(localStorage.getItem(k)||"null")}catch(e){return null}}
 function ewSchreib(k,w){try{localStorage.setItem(k,JSON.stringify(w))}catch(e){}}
 function ewWeg(k){try{localStorage.removeItem(k)}catch(e){}}
-function nachAenderung(){GELADEN.vertrag=null;if(SICHT==="rueckgabe")eRechne();else if(SICHT==="mappe")zeichneMappe()}
+function nachAenderung(){GELADEN.vertrag=null;if(SICHT==="rueckgabe")rRechne(true);else if(SICHT==="mappe")zeichneMappe()}
 function verlLageText(v,y){const r=(v.zahlung||{}).rest||{},d=verlDiff(y);if(y.imRest&&!r.am)return"steht im offenen Rest";if(!y.bezahlt)return"noch offen";if(d>0)return"bezahlt waren "+eur(y.gezahlt)+" €, "+eur(d)+" € offen";if(d<0)return"bezahlt waren "+eur(y.gezahlt)+" €, "+eur(-d)+" € zu viel";
   return r.art==="Kaution"||(v.kautionRueck||{}).verrechnet?"mit der Kaution verrechnet":"bezahlt"}
 function vpAuf(){const v=aktuell();if(!v||!(v.verlaengerungen||[]).length)return;const ew0=ewLies(VP_EW(v.nr)),ew=Array.isArray(ew0)?{p:ew0,k:[]}:(ew0||{p:[],k:[]}),kr=v.kautionRueck;
@@ -3461,7 +3509,7 @@ $("vpOk").onclick=e=>{e.preventDefault();const v0=aktuell();if(!v0)return;const 
   if(neu.includes(null)||kmN.includes(null)){$("vpWarn").textContent="Noch fehlt: "+(neu.includes(null)?"Betrag":"Kilometer")+" der Verlängerung. 0 gilt, leer nicht.";$("vpWarn").classList.remove("versteckt");return}
   {const vl0=v0.verlaengerungen||[],w=[];vl0.forEach((y,i)=>{const kz=d=>de(d).slice(0,6),t=y.bisAlt?kz(y.bisAlt)+" bis "+kz(y.bisNeu):"Verlängerung "+(i+1);if(neu[i]!==Math.round(y.aufpreis||0))w.push(t+": "+eur(y.aufpreis||0)+" € auf "+eur(neu[i])+" €");if(kmN[i]!==Math.round(zahl(y.kmPlus)||0))w.push(t+": "+kmText(Math.round(zahl(y.kmPlus)||0))+" km auf "+kmText(kmN[i])+" km")});
     if(w.length&&!sicherGeld("Verlängerungen von "+v0.name+" ändern?",w))return}
-  const summeAlt=(v0.verlaengerungen||[]).reduce((s,y)=>s+(y.aufpreis||0),0);let rot=null,kmAnders=false;const v=aendere(x=>{rot=verlPreiseSetzen(x,neu);kmAnders=verlKmSetzen(x,kmN)});ewWeg(VP_EW(v0.nr));mxZu();
+  const summeAlt=(v0.verlaengerungen||[]).reduce((s,y)=>s+(y.aufpreis||0),0);let rot=null,kmAnders=false;const v=aendere(x=>{rot=verlPreiseSetzen(x,neu);kmAnders=verlKmSetzen(x,kmN);if(kmAnders&&x.rueck&&!x.kautionRueck)kmNachziehen(x)});ewWeg(VP_EW(v0.nr));mxZu();
   if(rot===null){if(kmAnders){nachAenderung();meldung("✓ Kilometer geändert, inklusive jetzt "+kmText(v.freikm)+" km")}else meldung("Nichts geändert");return}nachAenderung();   // (Fehlerliste F60, 24.11.2026)
   const vl=v.verlaengerungen,su=vl.reduce((s,y)=>s+(y.aufpreis||0),0),zf=vl.reduce((s,y)=>s+(y.zfAufpreis||0),0),ue=verlUeber(v),of=verlOffen(v),bzD=vl.some(y=>y.gezahlt!=null);
   const text=verlText(v,"*Ihre Verlängerung wurde geändert*",su,zf,0,"\nVorher: "+eur(summeAlt)+" €"+(ue?"\nZu viel bezahlt: "+eur(ue)+" €":bzD&&of?"\nNoch zu zahlen: "+eur(of)+" €":""));
