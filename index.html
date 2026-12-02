@@ -2415,7 +2415,7 @@ function nachzahlung(v,ea,alle){if(ea===undefined)ea=v.endabrechnung;
   if(!ea&&(v.kostenVorab||[]).length){const ex=kostenAlsExtra(v);ea={extra:ex,summe:ex.reduce((s,x)=>s+x.betrag,0)}}   // Weitere Kosten vor der Rückgabe: stehen schon in der Rechnung, nach der Rückgabe in der Endabrechnung, nie doppelt
   const z=v.zahlung||{},r=z.rest||{},a=z.anz||{},vl=v.verlaengerungen||[],rd=x=>Math.round(+x||0),su=l=>l.reduce((s,x)=>s+(x.aufpreis||0),0);
   const rest=!r.am?rd(zahl(r.betrag)):0,vO=vl.filter(x=>!x.bezahlt||(x.imRest&&!r.am)||verlDiff(x)>0),imRest=Math.min(rest,rd(su(vl.filter(x=>x.imRest&&!r.am)))),verl=imRest+rd(verlOffen(v));
-  const vorn=[],ende=[];if(rest-imRest>0)vorn.push({t:"Restmiete",b:rest-imRest});
+  const vorn=[],ende=[],anO=anzOffen(v);if(anO)vorn.push({t:"Anzahlung (nicht bezahlt)",b:anO});if(rest-imRest>0)vorn.push({t:"Restmiete",b:rest-imRest});
   if(verl>0){const kz=d=>de(d).slice(0,6),ab=(vO[0]||{}).bisAlt,bis=(vO[vO.length-1]||{}).bisNeu,tg=ab&&bis?Math.round((new Date(bis)-new Date(ab))/864e5):0;
     vorn.push({t:tg>0?"Verlängerung "+tg+(tg===1?" Tag":" Tage")+" ("+kz(ab)+" bis "+kz(bis)+")":"Verlängerung"+(bis?" am "+kz(bis):""),b:verl})}
   const eBz=ea&&ea.bezahlt,eTeil=eBz&&eBz.betrag!=null,kr0=v.kautionRueck||{},eS=ea&&!eBz?rd(ea.summe):eTeil?Math.max(0,rd(ea.summe)-rd(eBz.betrag)):0,einb=kr0.verrechnet?0:rd(kr0.einbehalt);let eOffen=0;
@@ -2440,7 +2440,7 @@ function nachzahlung(v,ea,alle){if(ea===undefined)ea=v.endabrechnung;
   const uebrig=teilK&&eOffen?einb:kr0.teil?Math.max(0,einb-eS):0,abzug=eOffen&&einb?[{t:"Von der Kaution einbehalten",b:-einb}]:uebrig?[{t:"Von der Kaution einbehalten",b:-uebrig}]:[];
   const tzL=(v.teilzahlungen||[]).filter(t=>t&&teilAktiv(v,t)),tzText=tzL.length===1?"Teilzahlung am "+de(tzL[0].am).slice(0,6):"Teilzahlungen",tz=w=>{const T=Math.min(Math.max(0,w),teilSum(v));return T?[{t:tzText,b:-T}]:[]};   // Teilzahlung geht vom Offenen ab (10.11.2026)
   if(alle){const ab=uebrig?[{t:"Von der Kaution einbehalten",b:-uebrig}]:teilK&&eOffen?[{t:"Von der Kaution einbehalten",b:-einb}]:[],roh=vorn.concat(ende,ab).reduce((q,x)=>q+x.b,0),t=tz(roh);return{posten:vorn.concat(ende,ab,t),anz:0,summe:roh+(t[0]?t[0].b:0)}}   // Kaution reichte nicht: Einbehalt geht ab wie unten (10.11.2026)
-  const roh=rest+rd(verlOffen(v))+eOffen-(teilK&&eOffen?einb:uebrig),tzA=tz(roh);
+  const roh=anO+rest+rd(verlOffen(v))+eOffen-(teilK&&eOffen?einb:uebrig),tzA=tz(roh);
   const platz=Math.max(1,4-vorn.length-abzug.length-tzA.length);let teile=ende;
   if(ende.length>platz){const gross=[...ende].sort((x,y)=>y.b-x.b).slice(0,platz-1),rest2=ende.filter(x=>!gross.includes(x));
     teile=ende.filter(x=>gross.includes(x)).concat([{t:"Weitere Kosten",b:rest2.reduce((s,x)=>s+x.b,0)}])}
@@ -2457,7 +2457,7 @@ function kautAbr(v,ea){const kz=(v.zahlung||{}).kaut||{},k=kz.am&&mitGeld(v.kaut
 // Beim „Auto zurück“: Einbehalt merken, die Posten gelten als bezahlt. Der alte Stand bleibt für „rückgängig“ dabei. In der Excel zählt Miete als Rest, nur der übrige Teil als Einbehalt, nichts doppelt.
 function kautVerrechnen(v,hand){const a=kautAbr(v);if(!a.k||v.kautionRueck)return;const tA=teilSum(v);const h=iso(new Date()),z=v.zahlung=v.zahlung||{},vorher=JSON.stringify({zahlung:z,verl:v.verlaengerungen||[],end:v.endabrechnung||null});
   if(a.nach>0&&hand==null){v.kautionRueck={betrag:0,einbehalt:a.k,gesamt:a.k,kaution:a.k,grund:"Mit offenen Beträgen verrechnet",am:h,abgerechnet:h,posten:a.posten,teil:true,vorher};return}
-  const zur=hand!=null?Math.max(0,Math.min(a.k,hand)):a.zurueck,gesamt=a.k-zur;let miete=0;const r=z.rest=z.rest||{};
+  anzInRest(v);const zur=hand!=null?Math.max(0,Math.min(a.k,hand)):a.zurueck,gesamt=a.k-zur;let miete=0;const r=z.rest=z.rest||{};
   {const vs=verlZahlen(v,h);
     if(!r.am&&(zahl(r.betrag)||vs)){r.betrag=eur((zahl(r.betrag)||0)+vs);r.art="Kaution";r.am=h;miete=Math.max(0,Math.round(zahl(r.betrag)||0)-tA)}}   // schon per Teilzahlung bezahlt: kommt nicht aus der Kaution   // Rest schon bezahlt: die Verlängerung steckt im Einbehalt
   if(v.endabrechnung&&+v.endabrechnung.summe>0&&!v.endabrechnung.bezahlt)v.endabrechnung.bezahlt={art:"Kaution",am:h};
@@ -2478,6 +2478,7 @@ function kautZurueckNehmen(x){const kr=x.kautionRueck;if(!kr){kostenAbgleichen(x
     // Rest war beim Verrechnen offen: wieder offen mit dem Betrag von damals, plus was sich seitdem an Verlängerungen im Rest geändert hat
     if(!wr.am&&r.am){merk(Math.round(zahl(r.betrag)||0),r.art,r.am);let d=0;vl.forEach((y,i)=>{if(y.imRest)d+=(+y.aufpreis||0)-(wv[i]&&wv[i].imRest?+wv[i].aufpreis||0:0)});
       r.betrag=eur(Math.max(0,(zahl(wr.betrag)||0)+d));r.am="";r.art=wr.art||""}
+    {const wa=wz.anz||{};if((z.anz||{}).inRest&&Math.round(zahl(wa.betrag)||0)>0&&!wa.am)z.anz=JSON.parse(JSON.stringify(wa))}   // G5: die nicht bezahlte Anzahlung ist wieder eigen offen
     if(e&&e.bezahlt&&!(we&&we.bezahlt)){merk(Math.round(+e.summe||0),e.bezahlt.art,e.bezahlt.am);delete e.bezahlt}
     if(!e&&we)x.endabrechnung=we;
     (x.teilzahlungen||[]).forEach(t=>{if(t&&t.verrechnet==="kaution")delete t.verrechnet});
@@ -3582,7 +3583,12 @@ function verlSpeichern(){const v0=aktuell();if(!v0)return;const neu=$("verlBis")
     {t:"Bestätigung per WhatsApp an den Kunden",voll:true,wa:true,text:()=>text,tel:()=>v.telefon,f:()=>waOeffnen(v,text),bleibt:true},
     {t:"Geänderten Mietvertrag drucken",f:()=>oeffnen(()=>seite(()=>fuelleVertrag(aktuell(),0),0)),bleibt:true}])},bp=()=>setTimeout(blatt,40);addEventListener("popstate",bp);setTimeout(blatt,450)}
 function verlText(v,titel,auf,zfa,kmPlus,zusatz){return titel+"\n\nFahrzeug: "+v.auto+"\nNeue Rückgabe: "+de(v.bisD)+", "+(v.bisU||"")+" Uhr\nAufpreis: "+eur(auf)+" €"+(zfa?" (davon Zusatzfahrer "+eur(zfa)+" €)":"")+(zusatz||"")+"\nInklusive Kilometer jetzt: "+kmText(v.freikm)+" km"+(kmPlus?" (+"+kmText(kmPlus)+" km für die Verlängerung)":"")+"\n\nVielen Dank und weiterhin gute Fahrt!"}   // (Fehlerliste F60, 24.11.2026)
-function offenRoh(v){return ((!((v.zahlung||{}).rest||{}).am)?(zahl(((v.zahlung||{}).rest||{}).betrag)||0):0)+verlOffen(v)}
+// Prüfer G5 (02.12.2026): eine nie bezahlte Anzahlung (Betrag, aber kein Tag) ist offen, überall gleich (Mappe, Kautionsabrechnung, Startseite, Monat).
+// Wird bezahlt oder mit der Kaution verrechnet, geht sie in den Rest über (inRest, mit Verlauf); „Rückgabe rückgängig“ holt sie zurück. So zählt nichts doppelt.
+function anzOffen(v){const a=(v.zahlung||{}).anz||{};return !/^\d{4}-\d\d-\d\d$/.test(String(a.am||""))?Math.max(0,Math.round(zahl(a.betrag)||0)):0}
+function anzInRest(x){const b=anzOffen(x);if(!b)return 0;const z=x.zahlung=x.zahlung||{},r=z.rest=z.rest||{};r.betrag=eur((zahl(r.betrag)||0)+b);z.anz=Object.assign({},z.anz,{betrag:"",inRest:b});
+  (x.verlauf=x.verlauf||[]).push({am:new Date().toISOString(),was:"Anzahlung "+eur(b)+" € war nicht bezahlt, jetzt im Rest"});return b}
+function offenRoh(v){return ((!((v.zahlung||{}).rest||{}).am)?(zahl(((v.zahlung||{}).rest||{}).betrag)||0):0)+verlOffen(v)+anzOffen(v)}
 /* Teilzahlung (10.11.2026, Baran: „150 € vom Offenen überwiesen, dann ist der Rest offen“). v.teilzahlungen=[{id,betrag,art,am,verrechnet}].
    Solange nicht alles bezahlt ist, geht die Teilzahlung vom Offenen ab. Mit „Bezahlt“ für den Rest ist sie verrechnet (verrechnet:true) und zählt nur noch als Geld. */
 // verrechnet sagt, womit die Teilzahlung abgeschlossen wurde. Wird genau das zurückgenommen (Rest wieder offen, Kaution-Abrechnung zurück,
@@ -3601,7 +3607,7 @@ function offenAltNeu(v,fn){try{const x=JSON.parse(JSON.stringify(v));fn(x);const
   return a!==b?"Noch offen: "+eur(Math.max(0,a))+" € auf "+eur(Math.max(0,b))+" €":"Noch offen bleibt "+eur(Math.max(0,a))+" €"}catch(e){return""}}
 const geldWechsel=(t,a,b)=>Math.round(zahl(a)||0)!==Math.round(zahl(b)||0)?t+": "+eur(Math.round(zahl(a)||0))+" € auf "+eur(Math.round(zahl(b)||0))+" €":"";
 // „Nach der Kaution noch offen“ bezahlt (Kaution reichte nicht): dieselbe Buchung in der Mappe und mit „Bezahlt“ auf der Karte (10.11.2026)
-function kautTeilBezahlt(x,za){const h=iso(new Date()),kr=x.kautionRueck,z=x.zahlung=x.zahlung||{},r=z.rest=z.rest||{},eO=(x.endabrechnung&&!x.endabrechnung.bezahlt)?+x.endabrechnung.summe||0:0;const vs=verlZahlen(x,h);
+function kautTeilBezahlt(x,za){if(!((x.zahlung||{}).rest||{}).am)anzInRest(x);const h=iso(new Date()),kr=x.kautionRueck,z=x.zahlung=x.zahlung||{},r=z.rest=z.rest||{},eO=(x.endabrechnung&&!x.endabrechnung.bezahlt)?+x.endabrechnung.summe||0:0;const vs=verlZahlen(x,h);
   if(!r.am){const ges=(zahl(r.betrag)||0)+vs,ueber=Math.max(0,(kr.einbehalt||0)-eO);r.betrag=eur(Math.max(0,ges-ueber));r.art=za;r.am=h}if(x.endabrechnung&&eO)x.endabrechnung.bezahlt={art:za,am:h};kr.teil=false;kr.verrechnet=true;teilVerrechnen(x,"kaution")}
 function teilUebrig(v){return Math.max(0,teilSum(v)-offenRoh(v))}   // was über Miete und Verlängerung hinaus bezahlt ist, geht von der Endabrechnung ab
 function teilVerrechnen(x,wie){(x.teilzahlungen||[]).forEach(t=>{if(t&&(!t.verrechnet||teilAktiv(x,t)))t.verrechnet=wie||"rest"})}   // auch ein altes „kaution“, das nach Rückgabe rückgängig stehen blieb: sonst zählt die Teilzahlung doppelt (10.11.2026)
@@ -4006,7 +4012,10 @@ function alsBezahlt(nr,was,art,am){const l=vorgaenge(),x=l.find(y=>y.nr===nr);if
   // Kaution reichte nicht: der Einbehalt zählt mit, nichts doppelt (10.11.2026)
   if(was==="rest"&&(x.kautionRueck||{}).teil){kautTeilBezahlt(x,art);werMerken(x);schreib("mietixVorgaenge",l);GELADEN.vertrag=null;return}
  const z=x.zahlung=x.zahlung||{},r=z[was]=z[was]||{};
-  const h0=typeof am==="string"&&/^\d{4}-\d\d-\d\d$/.test(am)?am:iso(new Date());if(was==="rest"&&r.am){const s=verlZahlen(x,h0,art);if(s)r.betrag=eur((zahl(r.betrag)||0)+s);if(!offenRoh(x))teilVerrechnen(x,"verl");schreib("mietixVorgaenge",l);GELADEN.vertrag=null;return}
+  const h0=typeof am==="string"&&/^\d{4}-\d\d-\d\d$/.test(am)?am:iso(new Date());
+  if(was==="rest"&&r.am&&anzOffen(x)){const a=z.anz;a.am=h0;a.art=art}   // G5: Rest schon bezahlt, die offene Anzahlung wird mit bezahlt
+  if(was==="rest"&&!r.am)anzInRest(x);   // G5: offene Anzahlung kommt mit dem Rest
+  if(was==="rest"&&r.am){const s=verlZahlen(x,h0,art);if(s)r.betrag=eur((zahl(r.betrag)||0)+s);if(!offenRoh(x))teilVerrechnen(x,"verl");schreib("mietixVorgaenge",l);GELADEN.vertrag=null;return}
   r.art=art;r.am=h0;if(was==="rest"){const s=verlZahlen(x,r.am,art);if(s)r.betrag=eur((zahl(r.betrag)||0)+s);if(!offenRoh(x))teilVerrechnen(x,"rest")}
   schreib("mietixVorgaenge",l);GELADEN.vertrag=null}
 window.addEventListener("mietix-abgleich",e=>{if(SICHT==="uebergabe"&&(e.detail||[]).includes("mietixVorgaenge"))uZahlZeichnen()});   // Rückgängig: die Karte zeigt sofort den wahren Stand
@@ -5163,7 +5172,9 @@ function alle(){
     const kautNochDa=!!(z.kaut&&z.kaut.am&&!v.kautionRueck);   // Kaution liegt noch bei uns und ist nicht abgerechnet: wie im Mietvertrag noch keine Schuld (09.11.2026)
     const nachOffen=kautNochDa||(eBz&&eBz.art==="Kaution"&&kr.verrechnet)?0:Math.max(0,Math.round(eS-(eBz?(eBz.betrag!=null?zahl(eBz.betrag):eS):kr.verrechnet?zahl(kr.einbehalt):0)));
     // Teilzahlung (10.11.2026): geht zuerst von Miete und Verlängerung ab, was übrig ist von der Nachzahlung
-    const mOff=(!rest.am?zahl(rest.betrag)||0:0)+(v.verlaengerungen||[]).reduce((q,y)=>q+(!y.bezahlt?+y.aufpreis||0:y.gezahlt!=null?Math.max(0,(+y.aufpreis||0)-y.gezahlt):0),0),tz=(v.teilzahlungen||[]).filter(t=>t&&!t.verrechnet).reduce((q,t)=>q+(+t.betrag||0),0);
+    // W9 (02.12.2026): wie die Mappe: nie bezahlte Anzahlung (Prüfer G5) zählt mit, „Kaution reichte nicht“ deckt einen Teil der Miete (kautTeilDeckt)
+    const anz=z.anz||{},anzO=!/^\d{4}-\d\d-\d\d$/.test(String(anz.am||""))?Math.max(0,Math.round(zahl(anz.betrag)||0)):0,teilDeckt=kr.teil?Math.max(0,Math.round(zahl(kr.einbehalt)||0)-(ea.summe>0&&!eBz?Math.round(eS):0)):0;
+    const mOff=Math.max(0,anzO-teilDeckt+(!rest.am?zahl(rest.betrag)||0:0)+(v.verlaengerungen||[]).reduce((q,y)=>q+(!y.bezahlt?+y.aufpreis||0:y.gezahlt!=null?Math.max(0,(+y.aufpreis||0)-y.gezahlt):0),0)),tz=(v.teilzahlungen||[]).filter(t=>t&&!t.verrechnet).reduce((q,t)=>q+(+t.betrag||0),0);
     e.vertraege.push({nr:v.nr,auto:v.auto||"",von:v.vonD||"",bis:v.bisD||"",preis:zahl(v.gesamt||v.preis1),status:v.status||"",
       mieteOffen:!!(v.vonD&&v.vonD<h&&mOff-tz>0),nachOffen:Math.max(0,nachOffen-Math.max(0,tz-mOff))})});   // wie offenBetrag im Mietvertrag (05.11.2026)   // wie offenBetrag im Mietvertrag (05.11.2026)
   A.forEach(a=>{if(!a||!a.name)return;const e=hol(a.name,"anfrage");if(!e)return;
