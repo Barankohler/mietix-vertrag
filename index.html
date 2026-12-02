@@ -779,7 +779,7 @@ function posten(v){const l=[],z=v.zahlung||{},e=v.endabrechnung||{},kr=v.kaution
       ab(w==="kaution"?(re.art==="Kaution"?l.filter(p=>p.t==="Mietpreis Rest"&&p.am):[]):w==="end"?l.filter(p=>p.t==="Nachzahlung Rückgabe"&&p.am):w==="verl"?spaet(l.filter(p=>p.art==="verl"&&p.am)):spaet(l.filter(p=>p.am&&(p.t==="Mietpreis Rest"||p.art==="verl"))),b)});
     for(let i=l.length-1;i>=0;i--)if(l[i].b<=0&&l[i].t!=="Anzahlung")l.splice(i,1);
     tz.forEach(t=>l.push({art:"miete",t:"Teilzahlung",b:Math.round(+t.betrag||0),am:istTag(t.am)?t.am:""}))}}
-  if((kr.verrechnet||kr.teil)&&ein>0){const am=[kr.am,(v.rueck||{}).datum,v.bisD].find(istTag)||"";l.push({art:"kaution",t:"Kaution einbehalten",b:ein,am})}
+  if((kr.verrechnet||kr.teil)&&ein>0){const am=[kr.abgerechnet,kr.am,(v.rueck||{}).datum,v.bisD].find(istTag)||"";l.push({art:"kaution",t:"Kaution einbehalten",b:ein,am})}   // Prüfer G3 (02.12.2026): Monat der Abrechnung, nicht der Auszahlung
   return v.status==="storniert"?l.filter(p=>p.am):l}   // Kleinlücke S3 (02.12.2026): storniert ist nichts mehr offen, bezahltes Geld (z. B. behaltene Anzahlung) zählt weiter
 /* Anzahlung einer Buchung ohne Mietvertrag (09.11.2026): zählt auch nach einem Storno, wenn sie behalten wurde. Zurückgezahltes steht als Minus mit Datum (leer: noch nicht).
    Ohne Storno-Eintrag (alte Absagen) zählt eine abgesagte Buchung wie bisher nicht. Auf eine neue Buchung übertragen zählt sie dort, hier nicht mehr. */
@@ -2456,12 +2456,12 @@ function kautAbr(v,ea){const kz=(v.zahlung||{}).kaut||{},k=kz.am&&mitGeld(v.kaut
   return{k,art:kz.art||"",posten:n.posten,summe:n.summe,einbehalt:Math.min(k,n.summe),zurueck:Math.max(0,k-n.summe),nach:Math.max(0,n.summe-k)}}
 // Beim „Auto zurück“: Einbehalt merken, die Posten gelten als bezahlt. Der alte Stand bleibt für „rückgängig“ dabei. In der Excel zählt Miete als Rest, nur der übrige Teil als Einbehalt, nichts doppelt.
 function kautVerrechnen(v,hand){const a=kautAbr(v);if(!a.k||v.kautionRueck)return;const tA=teilSum(v);const h=iso(new Date()),z=v.zahlung=v.zahlung||{},vorher=JSON.stringify({zahlung:z,verl:v.verlaengerungen||[],end:v.endabrechnung||null});
-  if(a.nach>0&&hand==null){v.kautionRueck={betrag:0,einbehalt:a.k,gesamt:a.k,kaution:a.k,grund:"Mit offenen Beträgen verrechnet",am:h,posten:a.posten,teil:true,vorher};return}
+  if(a.nach>0&&hand==null){v.kautionRueck={betrag:0,einbehalt:a.k,gesamt:a.k,kaution:a.k,grund:"Mit offenen Beträgen verrechnet",am:h,abgerechnet:h,posten:a.posten,teil:true,vorher};return}
   const zur=hand!=null?Math.max(0,Math.min(a.k,hand)):a.zurueck,gesamt=a.k-zur;let miete=0;const r=z.rest=z.rest||{};
   {const vs=verlZahlen(v,h);
     if(!r.am&&(zahl(r.betrag)||vs)){r.betrag=eur((zahl(r.betrag)||0)+vs);r.art="Kaution";r.am=h;miete=Math.max(0,Math.round(zahl(r.betrag)||0)-tA)}}   // schon per Teilzahlung bezahlt: kommt nicht aus der Kaution   // Rest schon bezahlt: die Verlängerung steckt im Einbehalt
   if(v.endabrechnung&&+v.endabrechnung.summe>0&&!v.endabrechnung.bezahlt)v.endabrechnung.bezahlt={art:"Kaution",am:h};
-  v.kautionRueck={betrag:zur,einbehalt:Math.max(0,gesamt-miete),gesamt,miete,kaution:a.k,grund:gesamt?"Mit der Kaution verrechnet":"",am:zur>0?"":h,posten:a.posten,verrechnet:true,vorher};teilVerrechnen(v,"kaution")}   // am leer: Betrag steht fest, aber noch nicht zurückgegeben (Frage nach „Auto zurück“)
+  v.kautionRueck={betrag:zur,einbehalt:Math.max(0,gesamt-miete),gesamt,miete,kaution:a.k,grund:gesamt?"Mit der Kaution verrechnet":"",am:zur>0?"":h,abgerechnet:h,posten:a.posten,verrechnet:true,vorher}/* abgerechnet: Tag der Kautionsabrechnung, bleibt bei der Auszahlung (Prüfer G3, 02.12.2026) */;teilVerrechnen(v,"kaution")}   // am leer: Betrag steht fest, aber noch nicht zurückgegeben (Frage nach „Auto zurück“)
 function kautAusgezahlt(nr){const l=vorgaenge(),x=l.find(y=>y.nr===nr);if(x&&x.kautionRueck){x.kautionRueck.am=iso(new Date());schreib("mietixVorgaenge",l)}}
 /* Rückgabe rückgängig, Kaution wieder offen (10.11.2026, Geld-Prüfung): nur zurücknehmen, was das Verrechnen mit der Kaution gesetzt hat.
    Was beim Verrechnen offen war und jetzt bezahlt ist (Rest, Verlängerung, Endabrechnung), ist wieder offen. Alles andere bleibt, wie es jetzt ist:
@@ -3050,7 +3050,10 @@ window.addEventListener("mietix-nummer-neu",e=>{const d=e.detail||{};if(WAHL===d
 function bisWirklich(x){const h=iso(new Date());return x.ueb&&x.status!=="zurück"&&x.bisD<=h?plusTage(h,1):x.bisD}
 // Mit Uhrzeit über buBelegt wie die Neue Buchung (Fehlerliste F16, 24.11.2026): Wechsel am selben Tag (10:00 zurück, 14:00 die nächste) ist kein Alarm mehr,
 // eine Verlängerung um Stunden in die nächste Miete schon. v.vonU und v.bisU sind die Uhrzeiten des geprüften Zeitraums. Texte wie bisher, eigene Reservierung (gleicher Name) zählt wie bisher nicht.
-function belegtDurch(v){const h=iso(new Date()),r=buBelegt(v.auto,v.vonD,v.bisD,v.name,ANFRAGE,{vonU:v.vonU,bisU:v.bisU,ohneNr:v.nr,ohneName:true});
+// Prüfer K3 (02.12.2026): nur die eigene Anfrage zählt nicht (die zu diesem Mietvertrag gehört), nicht die Reservierung, an der gerade irgendwo gearbeitet wird.
+// Gespeicherter Mietvertrag: seine verknüpfte Anfrage; neuer, noch nicht gespeicherter: die Anfrage, aus der er gerade entsteht.
+function eigeneAnfrage(v){try{const L=lies("mietixAnfragen",[])||[],a=L.find(x=>x&&v.nr&&x.vertrag===v.nr)||L.find(x=>x&&!x.vertrag&&x.status==="gebucht"&&x.auto===v.auto&&nameGleich(x.name,v.name));if(a)return a.id;return vorgaenge().some(x=>x.nr===v.nr)?"":(ANFRAGE||"")}catch(e){return ANFRAGE||""}}
+function belegtDurch(v){const h=iso(new Date()),r=buBelegt(v.auto,v.vonD,v.bisD,v.name,eigeneAnfrage(v),{vonU:v.vonU,bisU:v.bisU,ohneNr:v.nr,ohneName:true});
   return r.roh.map(e=>e.v?e.v.name+" (Mietvertrag "+e.v.nr+", bis "+de(e.v.bisD)+(e.v.bisD<h?", überfällig":"")+")":e.a?e.a.name+" (gebucht, bis "+de(e.a.bis)+")":buSperreText(e.s))}
 // Speichern ist vom Drucken getrennt (29.10.2026): erst sichern, dann im Blatt wählen: drucken, WhatsApp, weiter zur Übergabe.
 function vertragSpeichern(){if($("haupt").textContent==="Wird gespeichert …")return;const v=sammle();if(!v)return;
@@ -4795,7 +4798,11 @@ const nbOhne=()=>NB_EDIT||NB_ANFRAGE||"",nbUhr=()=>({vonU:$("nbVonU").value,bisU
 // Sperre aufheben im roten Hinweis: gleiche Rückfrage wie im Kalender, Papierkorb und Rückgängig kommen vom gemeinsamen Speicher
 function nbSperreAuf(id){const x=lies("mietixSperren",[]).find(y=>y.id===id);if(!x)return;
   if(!confirm("Sperre "+x.auto+" "+de(x.von).slice(0,6)+" bis "+de(x.bis).slice(0,6)+(x.grund?" ("+x.grund+")":"")+" aufheben?"))return;
-  schreib("mietixSperren",lies("mietixSperren",[]).filter(y=>y.id!==id));nbZeichnen();meldung("Sperre aufgehoben.")}
+  schreib("mietixSperren",lies("mietixSperren",[]).filter(y=>y.id!==id));
+  // Prüfer K4 (02.12.2026): Sperre aus einem Termin: der Termin sperrt danach nicht mehr (wie im Kalender), sonst legt das nächste Termin-Speichern sie still wieder an
+  if(String(id).indexOf("termin-")===0){const st=lies("mietixStand",{})||{},tt=st.termine,tid=String(id).slice(7);
+    if(tt&&typeof tt==="object"&&tt[tid]){tt[tid]=Object.assign({},tt[tid],{sperren:false,geaendert:new Date().toISOString()});schreib("mietixStand",st)}}
+  nbZeichnen();meldung("Sperre aufgehoben.")}
 $("nbWarn").addEventListener("click",e=>{const k=e.target.closest&&e.target.closest(".nbSpAuf");if(k)nbSperreAuf(k.dataset.sp)});
 // Auto belegt: Rückfrage wie im Mietvertrag, nichts wird still abgebrochen (05.11.2026)
 function nbBelegtFrage(auto,r,weiter){nachSheet(buBelegtTitel(auto,r),r.t.join(", "),[{t:"Anderes Auto wählen",voll:true,f:()=>{let n=0;const t=()=>{const s=history.state||{};if((s.mxSkip||s.mxE||EB_T)&&n++<40){setTimeout(t,25);return}nbAutosZeigen()};setTimeout(t,0)}},{t:"Trotzdem speichern",f:weiter}]);
