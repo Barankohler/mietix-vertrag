@@ -912,13 +912,17 @@ function nurGeaenderte(schl){const hin=$("eHin"),jetzt=werteVon(schl);if(!jetzt)
 function speichern(){if(!pruefe())return;const w=id=>$(id)?Math.round(zahl($(id).value)||0):null,t=id=>$(id)?$(id).value:"";
   const schl=OFFEN&&OFFEN.schl;if(!schl)return;const jetzt=new Date().toISOString();
   const fw0=feldWerte();   /* was in diesem Fenster getippt wurde, vor dem Nachziehen fremder Änderungen (12.11.2026, Prüfung) */
+  // Prüfer G7 (02.12.2026): geänderter Zahltag in der Zukunft geht nicht, ein anderes Jahr fragt nach (wie zahlTagFehler in der Mappe)
+  {const orig=(OFFEN&&OFFEN.orig)||{},h=heuteTag(),neu=Object.keys(fw0).filter(id=>/Am$/.test(id)&&istTag(fw0[id])&&fw0[id]!==orig[id]);
+    const zu=neu.find(id=>fw0[id]>h&&id!=="eZurAm");if(zu){const e=$(zu);if(e)e.classList.add("falsch");if(window.mxFehler)mxFehler("Nicht gespeichert: Das Datum "+deJ(fw0[zu])+" liegt in der Zukunft. Bezahlt wird mit dem Tag, an dem das Geld da war.",7000);else alert("Das Datum "+deJ(fw0[zu])+" liegt in der Zukunft.");return}
+    const jahr=neu.find(id=>fw0[id].slice(0,4)!==h.slice(0,4));if(jahr&&!confirm("Das Datum "+deJ(fw0[jahr])+" liegt in einem anderen Jahr als heute. Stimmt das?"))return}
   if(!nurGeaenderte(schl))return;
   // Jede Geldänderung fragt „Sicher?“ mit alt und neu (11.11.2026 nachts, Prüfung B A5)
   {const fw=fw0,orig=OFFEN.orig||{},zeig=(id,x)=>/Am$/.test(id)?(istTag(x)?deJ(x):"leer"):/Art$/.test(id)?(artName(x)||"nicht angegeben"):id==="eGrund"?(String(x||"").trim()||"leer"):eur(Math.round(zahl(x)||0));
     const z=Object.keys(fw).filter(id=>fNorm(id,fw[id])!==fNorm(id,orig[id])).map(id=>fName(id)+": "+zeig(id,orig[id])+" auf "+zeig(id,fw[id]));
     if(z.length){const x=schl.startsWith("a:")?lies("mietixAnfragen",[]).find(y=>y&&y.id===schl.slice(2)):lies("mietixVorgaenge",[]).find(y=>y&&y.nr===schl.slice(2));
       const tzOffen=!schl.startsWith("a:")&&x&&$("eRestAm")&&t("eRestAm")&&!istTag(((x.zahlung||{}).rest||{}).am)?(x.teilzahlungen||[]).filter(q=>q&&+q.betrag>0&&!q.verrechnet).reduce((q,y)=>q+Math.round(+y.betrag||0),0):0;
-      if(tzOffen)z.push("Teilzahlung "+eur(tzOffen)+" € ist im Rest enthalten, sie zählt nicht doppelt.");
+      if(tzOffen)z.push("Teilzahlung "+eur(tzOffen)+" ist im Rest enthalten, sie zählt nicht doppelt.");   // Prüfer G9 (02.12.2026): kein doppeltes €
       if(!confirm("Zahlungen von "+((x&&x.name)||"diesem Kunden")+" ändern?\n\n"+z.join("\n")+"\n\nSicher?"))return}}
   if(schl.startsWith("a:")){const l=lies("mietixAnfragen",[]),a=l.find(x=>x&&x.id===schl.slice(2));if(!a)return weg();const vorher=JSON.stringify(a);
     const za=a.anzahlung||{},st=a.storno,gleich=Math.round(n0(za.betrag))===w("eAnz")&&(istTag(za.am)?za.am:"")===t("eAnzAm"),stNeu=!!(st&&$("eStB")&&(Math.round(+st.betrag||0)!==w("eStB")||(istTag(st.am)?st.am:"")!==t("eStAm")));
@@ -4750,7 +4754,7 @@ function nbMerken(){if(NB_EDIT)return;const w=nbWerte();try{if(w.name.trim()||w.
 function nbHolen(){let w=null;try{w=JSON.parse(localStorage.getItem(NB_K)||"null")}catch(e){}if(!w||Date.now()-(w.zeit||0)>7*864e5)return false;
   NB_PAKET=w.pk||{km:0,preis:0};NB_ABG=w.abg||null;NB_ANZ_UEB=w.anzUeb||null;if(w.anf)NB_ANFRAGE=w.anf;$("nbName").value=w.name||"";$("nbTel").value=w.tel||"";NB_AUTO=w.auto||"";$("nbVonD").value=w.von||"";$("nbBisD").value=w.bis||"";$("nbVonU").value=w.vonU||"10:00";$("nbBisU").value=w.bisU||"10:00";
   $("nbPreis").value=w.preis||"";$("nbKm").value=w.km||"";$("nbRab").value=w.rab||"";NB_PREIS_HAND=!!w.ph;NB_KM_HAND=!!w.kh;NB_ANZ_HAND=!!w.ah;NB_MODUS=w.modus||"anfordern";$("nbAnzB").value=w.anzB||"";$("nbAnzAm").value=w.anzAm||"";zahlartChips($("nbArt"),w.art||"");nbNotizSetzen(w.notiz);return true}
-function nbLeeren(){NB_ANZ_UEB=null;nbNotizSetzen("");["nbName","nbTel","nbVonD","nbBisD","nbPreis","nbKm","nbRab","nbAnzB","nbAnzAm"].forEach(i=>{$(i).value="";$(i).classList.remove("fehlt")});$("nbVonU").value="10:00";$("nbBisU").value="10:00";
+function nbLeeren(){NB_ANZ_UEB=null;NB_ANFRAGE=null;   /* Prüfer K1 (02.12.2026): keine stehengebliebene Anfrage, sonst landet die nächste Buchung in deren Datensatz */nbNotizSetzen("");["nbName","nbTel","nbVonD","nbBisD","nbPreis","nbKm","nbRab","nbAnzB","nbAnzAm"].forEach(i=>{$(i).value="";$(i).classList.remove("fehlt")});$("nbVonU").value="10:00";$("nbBisU").value="10:00";
   NB_AUTO="";NB_MODUS="anfordern";NB_PREIS_HAND=NB_KM_HAND=NB_ANZ_HAND=false;NB_PAKET={km:0,preis:0};NB_ABG=null;zahlartChips($("nbArt"),"");["nbAutoZ","nbZeitZ"].forEach(i=>$(i).classList.remove("fehlt"));try{localStorage.removeItem(NB_K)}catch(e){}}
 // Angefangene Buchung verwerfen: Rückfrage, dann in den Papierkorb, dort „Wiederherstellen“ (02.11.2026, Baran: „kann sie nicht löschen“)
 function nbEntwurfAblegen(w){let pk=[];try{pk=JSON.parse(localStorage.getItem("mietixPapierkorb")||"[]")||[]}catch(e){}
@@ -4932,6 +4936,9 @@ function nbSpeichern(trotz){if(NB_EDIT){nbAenderungSpeichern(trotz);return}if(Da
   if(f.length){f.forEach(([i])=>$(i).classList.add("fehlt"));try{$(f[0][0]).scrollIntoView({block:"center",behavior:"smooth"})}catch(x){}
     buRot("Noch fehlt: "+f.map(x=>x[1]).join(", "));return}
   if(NB_MODUS==="erhalten"){const df=zahlTagFehler($("nbAnzAm").value);if(df){$("nbAnzAm").classList.add("fehlt");buRot(df);return}}   // Fehlerliste F31, 24.11.2026
+  // Prüfer K1 (02.12.2026): nur in die Anfrage schreiben, wenn sie zu diesem Kunden passt (Name oder Telefon), sonst fragen; Abbrechen = neue Buchung, die Anfrage bleibt
+  if(NB_ANFRAGE){const a0=lies("mietixAnfragen",[]).find(y=>y.id===NB_ANFRAGE);if(a0){const tN=s=>String(s||"").replace(/\D/g,"").slice(-8),passt=nameGleich(a0.name,w("nbName"))||(!!tN(a0.nummer)&&tN(a0.nummer)===tN(w("nbTel")));
+    if(!passt&&!confirm("Diese Buchung war aus der Anfrage von "+(a0.name||"ohne Namen")+" angelegt, jetzt steht hier "+(w("nbName")||"ein anderer Name")+".\n\nOK = die Anfrage von "+(a0.name||"ohne Namen")+" wird zu dieser Buchung\nAbbrechen = neue, eigene Buchung (die Anfrage bleibt)"))NB_ANFRAGE=null}}
   const name=w("nbName"),auto=NB_AUTO,bR=buBelegt(auto,v,b,name,NB_ANFRAGE||"",nbUhr()),{doppel}=bR;
   if(doppel){buRot(name+" hat für "+auto+" in diesem Zeitraum schon "+doppel+". Es wird keine zweite angelegt.");return}
   if(bR.t.length&&trotz!==true){nbZeichnen();nbBelegtFrage(auto,bR,()=>nbSpeichern(true));return}
