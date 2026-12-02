@@ -7245,7 +7245,8 @@ function oeffnen(k,o){blattZu();meldWeg();var l=lesen(k),m=o.i!=null?l[o.i]:null
   $i("buSbOk").addEventListener("click",function(){if(!B.art){$i("buSbFehlt").textContent="Noch fehlt: Art. Bitte oben einen Buchstaben antippen.";return}
     var b=B,neu={a:b.a,x:b.x,y:b.y,art:b.art,ort:ot.value.trim(),text:t.value.trim(),gr:b.gr};if(!neu.ort)delete neu.ort;blattEntwurfWeg();blattZu();
     if(b.i!=null){var vor0=lesen(b.k);aendern(b.k,function(l){if(l[b.i]){neu.nr=l[b.i].nr;l[b.i]=neu}},marke(vor0,b.i).replace(/^[A-Z]/,neu.art)+" geändert")}
-    else aendern(b.k,function(l){var mx=0;l.forEach(function(m){mx=Math.max(mx,+m.nr||0)});neu.nr=mx+1;l.push(neu)},null)});
+    // Prüfer S11 (02.12.2026): neue Schäden der Rückgabe zählen nach den Vorschäden der Übergabe weiter (nie graues K1 und rotes K1 zugleich)
+    else aendern(b.k,function(l){var mx=0,vs=[];try{if(b.k==="R")vs=gespeichert("U")}catch(e){}vs.forEach(function(m,i){mx=Math.max(mx,+m.nr||i+1)});l.forEach(function(m){mx=Math.max(mx,+m.nr||0)});neu.nr=mx+1;l.push(neu)},null)});
   if(m){$i("buSbStelle").addEventListener("click",function(){var b=B;blattEntwurfWeg();blattZu();WAHL_NEU={k:b.k,i:b.i};zeichnen(b.k);var c=$i("buSb"+b.k+"K");if(c)c.scrollIntoView({block:"center"})});
     $i("buSbWeg").addEventListener("click",function(){var b=B,vor0=lesen(b.k);blattEntwurfWeg();blattZu();aendern(b.k,function(l){l.splice(b.i,1)},marke(vor0,b.i)+" entfernt")})}
   art()}
