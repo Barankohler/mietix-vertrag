@@ -1746,7 +1746,8 @@ const wie=n=>n%1===0?n.toLocaleString("de-DE"):eur(n);          // 1.950 und 7.5
 const betrag=id=>{const n=zahl($(id).value);return n===null?"":wie(n)};
 const geld=id=>{const n=zahl($(id).value);return n===null?"":eur(n)};
 const kmText=v=>{const n=zahl(v);return n===null?String(v||"").trim():Math.round(n).toLocaleString("de-DE")};   // 40.655
-const literText=v=>{const n=zahl(v);return n===null?String(v||"").trim():String(n).replace(".",",")};   // 7,3 Liter bleiben 7,3 (05.11.2026)
+const literZahl=v=>{let s=String(v==null?"":v).trim().replace(/\s/g,"");if(!s)return null;if(s.includes(","))s=s.replace(/\./g,"").replace(",",".");const n=parseFloat(s);return isFinite(n)?n:null};   // Prüfer V5 (02.12.2026): Liter sind nie Tausender, 12,345 bleibt 12,345
+const literText=v=>{const n=literZahl(v);return n===null?String(v||"").trim():String(n).replace(".",",")};   // 7,3 Liter bleiben 7,3 (05.11.2026)
 const heuteDe=()=>{const d=new Date();return pad(d.getDate())+"."+pad(d.getMonth()+1)+"."+d.getFullYear()};
 // Kleiner Erfolgsmoment (31.10.2026): großer grüner Haken, verschwindet von selbst
 function erfolg(titel,unter){let e=$("erfolgBox");if(!e){e=document.createElement("div");e.id="erfolgBox";document.body.appendChild(e);
@@ -2820,7 +2821,7 @@ let E_KM_HAND=false,E_ZURUECK=null,E_FEST=null;
 $("eKmB").addEventListener("input",()=>{const o=$("eKmB").value,n=o.replace(/[^\d.,]/g,"");if(n!==o)$("eKmB").value=n;E_KM_HAND=n.trim()!=="";eRechne()});
 function eWerte(){const mehr=zahl($("rMehr").value)||0,satz=zahl($("eSatz").value)!==null?zahl($("eSatz").value):(zahl((aktuell()||{}).mehrkm)||0),auf=eAufBetrag();
   // Gespeicherte Rückgabe erneut geöffnet: Nachtanken und Verspätung bleiben, bis jemand dort etwas ändert (04.11.2026, Nachtest)
-  const fest=E_FEST&&E_FEST.nr===(aktuell()||{}).nr?E_FEST:null,liter=JN.tankJn==="nein"?(zahl($("eLiter").value)||0):JN.tankJn===undefined&&fest?(+fest.liter||0):0,tank=JN.tankJn===undefined&&fest&&fest.tank?Math.round(+fest.tank):liter?Math.round(liter*2.5+25):0,versp=VERSP_HAND!=null?Math.round(zahl(VERSP_HAND)||0):fest&&!fest.verspAus?Math.round(+fest.versp||0):0;   // Verspätung nur von Hand, nie automatisch ein Preis (10.11.2026, Baran)
+  const fest=E_FEST&&E_FEST.nr===(aktuell()||{}).nr?E_FEST:null,liter=JN.tankJn==="nein"?(literZahl($("eLiter").value)||0):JN.tankJn===undefined&&fest?(+fest.liter||0):0,tank=JN.tankJn===undefined&&fest&&fest.tank?Math.round(+fest.tank):liter?Math.round(liter*2.5+25):0,versp=VERSP_HAND!=null?Math.round(zahl(VERSP_HAND)||0):fest&&!fest.verspAus?Math.round(+fest.versp||0):0;   // Verspätung nur von Hand, nie automatisch ein Preis (10.11.2026, Baran)
   const extra=kostenAlsExtra(aktuell()||{}).concat(eExtraListe()),ex=extra.reduce((s,x)=>s+x.betrag,0);
   const c=x=>Math.round(x);   // ganze Euro (1.11.2026, Baran: keine Cent; Test: 747.0000000000001 im Speicher)
   const kmB=E_KM_HAND&&zahl($("eKmB").value)!==null?c(zahl($("eKmB").value)):c(mehr*satz);   // Vorschlag km × Preis, Getipptes bleibt
@@ -3161,7 +3162,10 @@ $("haupt").onclick=()=>{
   if(SICHT==="rueckgabe"){const v0=aktuell()||{};if(v0.status!=="zurück"&&$("rZeitHand").value!=="1"){$("rD").value=iso(new Date());$("rU").value=jetztUhr()}}
   // Prüfer (02.12.2026): die zurückgenommene, unterschriebene Übergabe geht nicht verloren, sie liegt vor der neuen Übergabe im Papierkorb
   if(SICHT==="uebergabe"){const vz=aktuell();if(vz&&vz.uebZurueck&&!vz.ueb&&(vz.uebZurueck.unterschrift||(vz.uebZurueck.verweigert||{}).am))papierkorbFassung(vz,"Zurückgenommene Übergabe zu Mietvertrag "+vz.nr+": "+(vz.name||"")+" (Stand vor der neuen Übergabe)")}
-  if(SICHT==="uebergabe"){if(!$("svSlot").classList.contains("versteckt"))svSpeichern();const v=aendere(v=>{delete v.uebZurueck;v.ueb=papierStand(v.ueb,Object.assign(protokollLesen("u"),{km:$("uKm").value.trim(),datum:$("uD").value,
+  // W4 (02.12.2026, Herr Köhler: „Ja, wie gebucht“): später abgeholt: Preis und Rückgabe bleiben wie gebucht, nur das echte Übergabe-Datum steht im Protokoll.
+  // Früher abgeholt: Rückfrage, ob der Mietbeginn vorgezogen wird; der Preis bleibt und ist in der Mappe mit einem Tipp änderbar.
+  let W4_VOR=null;if(SICHT==="uebergabe"){const vz=aktuell()||{},d=$("uD").value;if(!vz.ueb&&vz.vonD&&/^\d{4}-\d\d-\d\d$/.test(d)&&d<vz.vonD&&confirm("Das Auto wird am "+de(d)+" übergeben, gebucht war der Mietbeginn am "+de(vz.vonD)+"."+(kol=>kol.length?"\n\nACHTUNG, in dieser Zeit schon vergeben:\n"+kol.join("\n"):"")(belegtDurch(Object.assign({},vz,{vonD:d,vonU:$("uU").value||"10:00",bisD:vz.vonD,bisU:vz.vonU||"10:00"})))+"\n\nOK = Mietbeginn auf den "+de(d)+" vorziehen (Kalender und Mietvertrag, der Preis bleibt und ist in der Mappe änderbar)\nAbbrechen = Mietbeginn bleibt wie gebucht"))W4_VOR={vonD:d,vonU:$("uU").value||vz.vonU||"10:00",alt:vz.vonD}}
+  if(SICHT==="uebergabe"){if(!$("svSlot").classList.contains("versteckt"))svSpeichern();const v=aendere(v=>{delete v.uebZurueck;if(W4_VOR){v.vonD=W4_VOR.vonD;v.vonU=W4_VOR.vonU;(v.verlauf=v.verlauf||[]).push({am:new Date().toISOString(),was:"Mietbeginn vorgezogen vom "+de(W4_VOR.alt)+" auf den "+de(W4_VOR.vonD)+" (Übergabe früher)"})}v.ueb=papierStand(v.ueb,Object.assign(protokollLesen("u"),{km:$("uKm").value.trim(),datum:$("uD").value,
       uhr:$("uU").value,ort:$("uOrt").value.trim(),bem:$("uBem").value.trim(),unterschrift:PAD.padU.wert()||padBleibt("padU",v.ueb),unterschriftVermieter:PAD.padU.wert()?vermieterUnterschrift():padBleibt("padU",v.ueb)?((v.ueb||{}).unterschriftVermieter||""):""}));v.ort=v.ueb.ort||v.ort;if(v.ueb.km)v.km=v.ueb.km;if(v.rueck&&kmNachziehen(v)==="rot")setTimeout(()=>meldungRot("Die Kaution ist schon abgerechnet. Mehrkilometer bitte in der Rückgabe prüfen."),1600);
       {const hd=window.buUdDatum&&buUdDatum.hand?buUdDatum.hand("U"):null;if(hd&&v.regeln&&v.regeln.datum===hd.alt)v.regeln=Object.assign({},v.regeln,{datum:hd.neu})}});   // Mietregeln am selben Tag unterschrieben: ihr Datum geht mit (24.11.2026)
     lerneAuto(v.auto,{km:v.ueb.km,reifen:v.ueb.reifen,felgen:v.ueb.felgen,reserve:v.ueb.reserve,marke:v.ueb.marke,profil:v.ueb.profil});
