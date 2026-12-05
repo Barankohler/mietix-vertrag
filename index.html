@@ -1162,7 +1162,9 @@ window.mxZahlung={storno,anfragePosten,geh,oeffne,verlInRest,posten,gespeichert,
       const a=z.querySelector("a");if(a)a.onclick=()=>{LK.roh="";LK.q="";LK.w={};merke();const i=host().querySelector("input");if(i)i.value="";kreuz();felderZeigen();o.neu()}};
     const kreuz=()=>{const k=host().querySelector(".lkSuche button");if(k)k.style.display=LK.roh?"":"none"};
     LK.aktiv=()=>!!LK.q||Object.keys(LK.w).some(k=>LK.w[k]);
-    LK.passt=t=>{if(!LK.q)return true;const h=norm(t);return LK.q.split(" ").every(x=>h.includes(x))};
+    /* Fehler 9 (05.12.2026): Umlaute wie in der Kundensuche (Müller = Mueller), Kennzeichen auch ohne Leerzeichen und Bindestrich (WIMX91 = WI-MX 91) */
+    const falt=t=>norm(t).replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").replace(/ı/g,"i").normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    LK.passt=t=>{if(!LK.q)return true;const h=falt(t),hk=h.replace(/[\s-]/g,"");return falt(LK.q).split(" ").every(x=>h.includes(x)||hk.includes(x.replace(/-/g,"")))};
     LK.zeile=t=>{zeileT=t;zeileZeigen()};
     LK.bauen=()=>{const h=host();if(!h)return LK;if(!bau||!h.firstChild){bau=true;h.innerHTML='<div class="lkKopf"><label class="lkSuche"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input type="search" autocomplete="off" placeholder="'+esc(o.suche||"Suchen")+'" aria-label="Suchen"><button type="button" aria-label="Suche leeren">✕</button></label>'+
         ((o.felder||[]).length?'<div class="lkFelder">'+o.felder.map(f=>'<div class="lkFeld" role="button" tabindex="0" data-lk="'+f.k+'"><span><small>'+esc(f.t)+'</small><b></b></span><em>›</em></div>').join("")+'</div>':"")+'<div class="lkZeile"></div></div>';
@@ -1225,7 +1227,7 @@ window.mxZahlung={storno,anfragePosten,geh,oeffne,verlInRest,posten,gespeichert,
     {const pg=Math.round(+preis||0),m0=vorschlag>0?(genau!=null?genau:Math.round(vorschlag*(1-Math.max(0,+rab||0)/100))):0;proTag(el,tage,pg>0?pg:m0)}
     if(vorschlag==null||!(vorschlag>0)){el.innerHTML="";return}
     rab=Math.max(0,+rab||0);const mit=genau!=null?genau:Math.round(vorschlag*(1-rab/100));   // genau: einmal am Ende gerundet (05.11.2026)
-    let h="Vorschlag aus dem Preisrechner: <b>"+E(vorschlag)+"</b>"+(rab?", mit "+String(rab).replace(".",",")+" % Rabatt <b>"+E(mit)+"</b>":"")+". Was du selbst tippst, bleibt stehen.";
+    let h="Vorschlag aus dem Preisrechner: <b>"+E(vorschlag)+"</b>"+(rab?", mit "+String(rab).replace(".",",")+" % Rabatt <b>"+E(mit)+"</b>":"")+". Was Sie selbst tippen, bleibt stehen.";
     const weicht=hand&&preis>0&&Math.round(preis)!==mit;
     if(weicht)h+=' <a href="#" data-pb="1">Vorschlag übernehmen</a>';
     el.innerHTML=h;
@@ -1479,7 +1481,7 @@ window.mxZahlung={storno,anfragePosten,geh,oeffne,verlInRest,posten,gespeichert,
       <label>Zahlart</label><div class="chips" data-gruppe="z_kaut"><div class="chip" data-v="bar">Bar</div><div class="chip" data-v="ec">EC-Karte</div><div class="chip" data-v="kredit">Kreditkarte</div><div class="chip" data-v="ueberweisung">Überweisung</div></div></div>
       <div id="kautFz" class="versteckt">
         <label>Fahrzeug des Kunden (Modell, Kennzeichen)</label><input id="kfz2">
-        <div class="hinweis">Fahrzeugschein, Fahrzeugbrief und Schlüssel bleiben bei uns. Bei der Übergabe füllst du die Überlassungserklärung aus, alles Getippte steht dort schon drin.</div>
+        <div class="hinweis">Fahrzeugschein, Fahrzeugbrief und Schlüssel bleiben bei uns. Bei der Übergabe füllen Sie die Überlassungserklärung aus, alles Getippte steht dort schon drin.</div>
         <div class="chips" style="margin-top:8px"><div class="chip an" id="kautZurSv">Zur Übergabe, dort unterschreibt der Kunde</div></div>
       </div></div>
   </div>
@@ -1522,7 +1524,7 @@ window.mxZahlung={storno,anfragePosten,geh,oeffne,verlInRest,posten,gespeichert,
   <!-- Selten gebraucht: Knopf, dann Fenster (30.10.2026, Baran) -->
   <button class="mxKnopf" type="button" data-fenster="fVM" style="margin-top:16px"><span><b>Meine Unterschrift (Vermieter)</b><i id="vmKnopfText">Einmal hinterlegen, gilt auf allen Geräten</i></span><em>›</em></button>
   <div class="mxFenster" id="fVM" role="dialog" aria-label="Meine Unterschrift"><div class="mxKopf"><h3>Meine Unterschrift (Vermieter)</h3><button class="mxZu" type="button" aria-label="Schließen">✕</button></div>
-    <div id="vmZu" class="versteckt"><div class="vmZeile"><span class="vmHaken">✓</span><span class="vmText">Deine Unterschrift ist gespeichert und kommt in jeden Mietvertrag.</span><img id="vmBild" alt=""><div class="chip" id="vmAendern">Ändern</div></div>
+    <div id="vmZu" class="versteckt"><div class="vmZeile"><span class="vmHaken">✓</span><span class="vmText">Ihre Unterschrift ist gespeichert und kommt in jeden Mietvertrag.</span><img id="vmBild" alt=""><div class="chip" id="vmAendern">Ändern</div></div>
       <div class="hinweis">Gilt für dieses Gerät. Auf jedem Handy einmal unterschreiben.</div></div>
     <div id="vmAuf"><div class="hinweis" style="margin-top:0">Einmal unterschreiben, gilt dann für dieses Gerät.</div>
     <label>Unterschrift Vermieter</label><div class="pad" id="padVM"><canvas width="900" height="300"></canvas><div class="tipp">Antippen, dann groß unterschreiben</div><div class="weg">Löschen</div><div class="gross">Antippen für Vollbild</div></div>
@@ -1767,7 +1769,7 @@ function padMachen(id){const el=$(id),c=el.querySelector("canvas"),ctx=c.getCont
   c.addEventListener("pointerdown",e=>{e.preventDefault();grossOeffnen(id)});
   // Unterschrift löschen nur mit Rückfrage, danach 15 Sekunden „Wiederherstellen“ (31.10.2026, Baran: Unterschriften landen nicht im Papierkorb)
   el.querySelector(".weg").onclick=()=>{if(!hat)return;
-    if(!confirm(id==="padVM"?"Deine hinterlegte Unterschrift wirklich löschen?":"Unterschrift wirklich löschen?\n\nDer Mieter muss danach neu unterschreiben."))return;
+    if(!confirm(id==="padVM"?"Ihre hinterlegte Unterschrift wirklich löschen?":"Unterschrift wirklich löschen?\n\nDer Mieter muss danach neu unterschreiben."))return;
     const alt=bild;ctx.clearRect(0,0,c.width,c.height);hat=false;bild="";el.classList.remove("hat");el.dataset.weg="1";   // mit Absicht gelöscht (padBleibt)
     const z=document.createElement("div");z.className="unterZurueck";z.textContent="Unterschrift wiederherstellen";el.appendChild(z);
     const weg=()=>{z.remove();clearTimeout(z._t)};z._t=setTimeout(weg,15000);
@@ -2232,7 +2234,7 @@ function altHolen(v){let e=null;try{e=JSON.parse(localStorage.getItem(ALT_K(v.nr
   if(konflikt.length)setTimeout(()=>meldungRot("Inzwischen woanders geändert, darum nicht aus dem Entwurf übernommen: "+konflikt.map(i=>(STAMM_F.find(x=>x[0]===i)||[,i])[1]).join(", ")),900);
   if(e.u&&PAD.padV&&e.u!==(v.unterschrift||""))PAD.padV.setzen(e.u);   // neue Unterschrift aus dem Entwurf (29.11.2026)
   restVonHand=restVonHand||restHandPruef();summe();entwurfAus=false;if(!ungespeichert()&&!uNeu()){altWeg(v.nr);return}
-  ungespeichertZeigen();setTimeout(()=>meldung("Deine nicht gespeicherten Änderungen an Mietvertrag "+v.nr+" sind wieder da"),300)}
+  ungespeichertZeigen();setTimeout(()=>meldung("Ihre nicht gespeicherten Änderungen an Mietvertrag "+v.nr+" sind wieder da"),300)}
 function entwurfWeg(){clearTimeout(entwurfTimer);entwurfTimer=null;try{localStorage.removeItem("mietixEntwurfVertrag")}catch(x){}$("entwurf").classList.add("versteckt")}
 ["input","change","click","wahl"].forEach(ev=>$("s_vertrag").addEventListener(ev,entwurfMerken,true));
 function entwurfHolen(){let e=null;try{e=JSON.parse(localStorage.getItem("mietixEntwurfVertrag")||"null")}catch(x){}
@@ -2896,7 +2898,7 @@ function fehltNoch(){const f=[],w=i=>!!String($(i).value||"").trim();if(!w("name
   const a=String($("anschrift").value||"").trim();if(!/\d/.test(a.split(",")[0]||"")||!/\b\d{4,5}\s+\S/.test(a))f.push(["anschrift","Anschrift"]);   // auch 4-stellige PLZ aus Österreich und der Schweiz (10.11.2026)
   if(!w("geb"))f.push(["geb","Geburtsdatum"]);if(!w("gebort"))f.push(["gebort","Geburtsort"]);if(!w("telefon"))f.push(["telefon","Telefon"]);
   if(!w("modell"))f.push(["modell","Auto"]);if(!w("kz"))f.push(["kz","Kennzeichen"]);
-  if(!$("vonD").value||!$("bisD").value)f.push([!$("vonD").value?"vonD":"bisD","Zeitraum"]);else if($("bisD").value<$("vonD").value)f.push(["bisD","Rückgabe liegt vor der Übergabe"]);if(!w("preis1"))f.push(["preis1","Preis"]);else{const bf=betragFehler($("preis1").value,PREIS_MAX,"Preis");if(bf)f.push(["preis1",bf])}[["sb",PREIS_MAX,"Selbstbeteiligung"],["kautB",PREIS_MAX,"Kaution"],["anzB",PREIS_MAX,"Anzahlung"],["restB",PREIS_MAX,"Rest"],["preis2",PREIS_MAX,"Zusatzfahrer-Preis"],["mehrkm",20,"Preis je Mehrkilometer"]].forEach(([i,m,was])=>{const e=$(i);if(!e)return;const bf=betragFehler(e.value,m,was);if(bf)f.push([i,bf])});if(zahl($("preis2").value)>0&&!w("zf"))f.push(["zf","Name Zusatzfahrer (der Preis ist schon im Gesamtpreis)"]);return f}   // FUND 5 und 6; alle Beträge des Mietvertrags (Fehlerliste F3, 24.11.2026: „7,500“ wurde 7,50 € Selbstbeteiligung); Zusatzfahrer mit Preis braucht den Namen (F7); (Fehlerliste F47, 24.11.2026)
+  if(!$("vonD").value||!$("bisD").value)f.push([!$("vonD").value?"vonD":"bisD","Zeitraum"]);else if($("bisD").value<$("vonD").value)f.push(["bisD","Rückgabe liegt vor der Übergabe"]);else if($("bisD").value===$("vonD").value&&$("vonU").value&&$("bisU").value&&$("bisU").value<$("vonU").value)f.push(["bisU","Rückgabe-Uhrzeit liegt vor der Übergabe"]);   /* Fehler 7 (05.12.2026): wie Neue Buchung */if(!w("preis1"))f.push(["preis1","Preis"]);else{const bf=betragFehler($("preis1").value,PREIS_MAX,"Preis");if(bf)f.push(["preis1",bf])}[["sb",PREIS_MAX,"Selbstbeteiligung"],["kautB",PREIS_MAX,"Kaution"],["anzB",PREIS_MAX,"Anzahlung"],["restB",PREIS_MAX,"Rest"],["preis2",PREIS_MAX,"Zusatzfahrer-Preis"],["mehrkm",20,"Preis je Mehrkilometer"]].forEach(([i,m,was])=>{const e=$(i);if(!e)return;const bf=betragFehler(e.value,m,was);if(bf)f.push([i,bf])});if(zahl($("preis2").value)>0&&!w("zf"))f.push(["zf","Name Zusatzfahrer (der Preis ist schon im Gesamtpreis)"]);return f}   // FUND 5 und 6; alle Beträge des Mietvertrags (Fehlerliste F3, 24.11.2026: „7,500“ wurde 7,50 € Selbstbeteiligung); Zusatzfahrer mit Preis braucht den Namen (F7); (Fehlerliste F47, 24.11.2026)
 // Zum ersten fehlenden Feld springen (versteckte Felder wie die Anschrift: das sichtbare Feld daneben)
 // 02.12.2026: „Noch fehlt“ springt zum obersten fehlenden Feld auf der Seite (nicht zum ersten der Liste), sonst bleibt ein rot markiertes Feld weiter oben außer Sicht
 function obersteFehlt(f){let best=f[0][0],bEl=null;try{f.forEach(x=>{const id=x[0];let el=id==="modell"?$("autoZeile"):($(id)||gruppe(id));if(!el)return;
@@ -3161,7 +3163,7 @@ function unterschriftDa(pad,was){if(PAD[pad].wert())return true;
   return confirm("Der Mieter hat die "+was+" noch nicht unterschrieben.\n\nOK = trotzdem ohne Unterschrift weiter\nAbbrechen = erst unterschreiben lassen")}
 $("haupt").onclick=()=>{
   if(gesperrt(SICHT)&&!(aktuell()&&!$("s_"+SICHT).classList.contains("versteckt"))){zeige("vertrag");return}
-  if(SICHT==="mappe"){const v=aktuell();if(MAPPE_NX&&v){if(MAPPE_NX==="vertrag")vertragLaden(v);zeige(MAPPE_NX)}else{leeren();zeige("vertrag")}return}   // nie in einen alten Mietvertrag speichern, solange ein neuer offen ist
+  if(SICHT==="mappe"){const v=aktuell();if(MAPPE_NX&&v){if(MAPPE_NX==="vertrag"){if(!(WAHL===v.nr&&!NEU)&&!buFormFrei())return;vertragLaden(v)}zeige(MAPPE_NX)}else{if(!buFormFrei())return;leeren();zeige("vertrag")}return}   // nie in einen alten Mietvertrag speichern, solange ein neuer offen ist; Fehler 1 (05.12.2026): Rückfrage statt still verlieren   // nie in einen alten Mietvertrag speichern, solange ein neuer offen ist
   if(SICHT==="heute"||SICHT==="vertraege"||SICHT==="unterwegs"||SICHT==="abgeschlossen"){nbAuf();return}   // 01.11.2026 Fassung 2: „+ Neue Buchung“ öffnet direkt das Formular
   if(["buchung","neu","iban","reserviert"].includes(SICHT)){buHaupt();return}
   if(SICHT==="vertrag"){let f=fehltNoch();if(!f.length&&PAD.padV.wert())f.push(...fehltMietvertragFertig());
@@ -3577,7 +3579,8 @@ function verlRechnen(handPreis){const v=aktuell();if(!v)return;const neu=$("verl
   [...document.querySelectorAll("#verlKarte [data-plus]")].forEach(c=>c.classList.toggle("an",!!neu&&neu===plusTag(v.bisD,+c.dataset.plus)));
   if(!verlNach(v,neu,$("verlBisU").value)){$("verlInfo").className="vgInfo rot";$("verlInfo").textContent="Die neue Rückgabe muss nach dem "+de(v.bisD)+", "+(v.bisU||"10:00")+" Uhr liegen.";$("verlOk").textContent="✓ Verlängern";return}
   const tAlt=tageZw(v.vonD,v.bisD),tNeu=tageZw(v.vonD,neu),plus=tNeu-tAlt,la=listenpreis(v,v.bisD),ln=listenpreis(v,neu);
-  if(!VERL_HAND)$("verlAuf").value=plus>0&&la!=null&&ln!=null?eur(Math.round(ln-la)):"";if(!VERL_HAND_K)$("verlKm").value=kmText(((D&&D.freiKm)||150)*plus);
+  const vRab=Math.min(90,Math.max(0,+String(v.mvRab||"").replace(",",".")||0));   /* Fehler 26 (05.12.2026): Rabatt des Mietvertrags gilt auch für den Aufpreis */
+  if(!VERL_HAND)$("verlAuf").value=plus>0&&la!=null&&ln!=null?eur(Math.round((ln-la)*(1-vRab/100))):"";if(!VERL_HAND_K)$("verlKm").value=kmText(((D&&D.freiKm)||150)*plus);
   const kollision=belegtDurch(Object.assign({},v,{vonD:v.bisD,vonU:v.bisU||"10:00",bisD:neu,bisU:$("verlBisU").value}));   // ab der bisherigen Rückgabe mit Uhrzeit (Fehlerliste F16, 24.11.2026)
   const zfa=zfAufpreis(v,neu),kmPlus=zahl($("verlKm").value)||0;
   // Ein Satz statt Textblock (10.11.2026): frei oder belegt, dazu was danach gilt
@@ -3863,7 +3866,7 @@ function zeichneMappe(){const v=aktuell();if(!v){zeige("vertraege");return}
   const hH=iso(new Date()),faellig=x=>x==="rueckgabe"?v.status==="zurück"||(!!v.bisD&&v.bisD<=hH):!!v.ueb||(!!v.vonD&&v.vonD<=hH);   // rot ✕ nur wenn fällig, sonst grau wie auf der Karte (N6)
   $("mSchritte").innerHTML=st.map(([x,t,ok,uf],i)=>'<div class="mSchritt'+(ok&&!uf?" ok":"")+(ok&&uf?" luecke":"")+(nx&&nx[0]===x&&faellig(x)?" weiter":"")+'" data-m="'+x+'"><span class="nr">'+(ok&&!uf?"✓":ok?"!":faellig(x)?"✕":String(i+1))+'</span><b>'+t+'</b><i>'+
     (ok&&uf?"Unterschrift fehlt":ok&&x==="rueckgabe"&&((v.rueck||{}).verweigert||(v.schaden||{}).verweigert)?"Unterschrift verweigert":ok?"erledigt, ansehen":x==="vertrag"?"Unterschrift fehlt":(nx&&nx[0]===x?"als Nächstes":"noch offen"))+'</i></div>').join("");
-  [...$("mSchritte").children].forEach(c=>c.onclick=()=>{const x=c.dataset.m;if(x==="vertrag")vertragLaden(v);zeige(x)});
+  [...$("mSchritte").children].forEach(c=>c.onclick=()=>{const x=c.dataset.m;if(x==="vertrag"){if(!(WAHL===v.nr&&!NEU)&&!buFormFrei())return;vertragLaden(v)}zeige(x)});   // Fehler 1 (05.12.2026): ein angefangener neuer Mietvertrag geht nie still verloren, erst Rückfrage, dann Papierkorb
   // Anrufen, WhatsApp, Verlängert, Erinnern, Bezahlt: dieselben Knöpfe und Abläufe wie vorher in der Karte, jetzt nur hier (06.11.2026 abends, Baran)
   {const mk=$("mKn"),t=document.createElement("div");t.innerHTML=buVKarte(v,{nurNeben:true});t.querySelectorAll("[data-verl],[data-ueb],[data-bez]").forEach(x=>x.remove());const nb=t.innerHTML;   // Verlängern und die Schritte stehen hier schon
     mk.innerHTML=nb?'<div data-nr="'+esc(v.nr)+'"><div class="buKn">'+nb+'</div></div>':"";if(nb){buVerbinden(mk,[v],[],zeichneMappe);mk.firstChild.onclick=null}}
@@ -4100,9 +4103,9 @@ function zeichneHeute(){const h=iso(new Date()),m=plusTage(h,1),l=vorgaenge().fi
   const erlU=alleV.filter(v=>!v._weg&&v.ueb&&String(v.ueb.datum||"").slice(0,10)===h).length,rHeute=alleV.filter(v=>!v._weg&&v.rueck&&String(v.rueck.datum||"").slice(0,10)===h),erlR=rHeute.filter(v=>{const r=mappeSchritte(v)[2];return r[2]&&!r[3]}).length,erl=erlU+erlR;   // erledigt nur, was die Karte mit ✓ zeigt; Zähler und Gesamt aus derselben Menge (N4)
   $("hHeute").innerHTML=(hz.length?hz.map(zeile).join(""):erl?'<div class="fertig">Alles erledigt ✓</div>':'<div class="leer">Heute keine Übergabe und keine Rückgabe.</div>');
   $("hMorgen").innerHTML=mz.length?mz.map(zeile).join(""):'<div class="leer">Morgen ('+esc(de(m).slice(0,6))+') keine Übergabe und keine Rückgabe.</div>';
-  document.querySelectorAll("#hHeute .hz[data-anf],#hMorgen .hz[data-anf]").forEach(e=>{const a=anfH.find(x=>x.id===e.dataset.anf);if(a)e.onclick=()=>{if(!NEU&&ungespeichert()&&!confirm("Deine Änderungen am offenen Mietvertrag gelten noch nicht. Trotzdem weiter?"))return;leeren();uebernehmeAnfrage(a);zeige("vertrag")};
+  document.querySelectorAll("#hHeute .hz[data-anf],#hMorgen .hz[data-anf]").forEach(e=>{const a=anfH.find(x=>x.id===e.dataset.anf);if(a)e.onclick=()=>{if(!NEU&&ungespeichert()&&!confirm("Ihre Änderungen am offenen Mietvertrag gelten noch nicht. Trotzdem weiter?"))return;leeren();uebernehmeAnfrage(a);zeige("vertrag")};
     // Unterschreiben lassen (1.11.2026): Mietvertrag aus der Anfrage, fehlt nichts, geht gleich das Unterschriftsfeld auf
-    const ub=e.querySelector("[data-bereit]");if(a&&ub)ub.onclick=ev=>{ev.stopPropagation();if(!NEU&&ungespeichert()&&!confirm("Deine Änderungen am offenen Mietvertrag gelten noch nicht. Trotzdem weiter?"))return;
+    const ub=e.querySelector("[data-bereit]");if(a&&ub)ub.onclick=ev=>{ev.stopPropagation();if(!NEU&&ungespeichert()&&!confirm("Ihre Änderungen am offenen Mietvertrag gelten noch nicht. Trotzdem weiter?"))return;
       leeren();uebernehmeAnfrage(a);zeige("vertrag");setTimeout(()=>{const f=fehltNoch();if(f.length){gesperrtMeldung(f);return}kundeUnterschreibt()},400)}});
   document.querySelectorAll("#hHeute .hz,#hMorgen .hz").forEach(e=>{const v=l.find(x=>x.nr===e.dataset.nr);if(!v)return;
     e.onclick=()=>{NEU_FREI=true;WAHL=v.nr;zeige(e.dataset.art==="ueb"?"uebergabe":"rueckgabe")};
@@ -4117,7 +4120,7 @@ function zeichneHeute(){const h=iso(new Date()),m=plusTage(h,1),l=vorgaenge().fi
   const anf=lies("mietixAnfragen",[]).filter(x=>x.status==="gebucht"&&x.von&&x.von>plusTage(h,1)&&!hat(x)&&!(x.vertrag&&vorgaenge().some(v=>v.nr===x.vertrag))).sort((a,b)=>a.von.localeCompare(b.von)).slice(0,8);
   $("hAnfKarte").classList.toggle("versteckt",!anf.length);
   $("hAnf").innerHTML=anf.length?anf.map(x=>eintrag(x.name||"ohne Namen",[x.auto,de(x.von)].filter(Boolean).join(", "),"Mietvertrag")).join(""):'<div class="leer">Alle reservierten Buchungen haben einen Mietvertrag.</div>';
-  [...$("hAnf").children].forEach((e,i)=>e.onclick=()=>{if(!NEU&&ungespeichert()&&!confirm("Deine Änderungen am offenen Mietvertrag gelten noch nicht. Trotzdem weiter?"))return;leeren();uebernehmeAnfrage(anf[i]);zeige("vertrag")});
+  [...$("hAnf").children].forEach((e,i)=>e.onclick=()=>{if(!NEU&&ungespeichert()&&!confirm("Ihre Änderungen am offenen Mietvertrag gelten noch nicht. Trotzdem weiter?"))return;leeren();uebernehmeAnfrage(anf[i]);zeige("vertrag")});
   zeichneBuchungen();   // 01.11.2026: sichtbare Listen Kommend und Unterwegs
 }
 // Überlassungserklärung hängt an der Übergabe (30.10.2026, Baran): nur sichtbar, wenn das Auto des Kunden die Kaution ist
@@ -4366,7 +4369,7 @@ function buBelegt(auto,von,bis,name,ohneId,o){o=o||{};const t=[],k=[],m=[],km=[]
 function buUhr(x){return{vonU:x.vonU||(x.angebot||{}).vonU,bisU:x.bisU||(x.angebot||{}).bisU}}   // Uhrzeiten einer Buchung für buBelegt
 function buBelegtTitel(auto,r){return r.m.length?auto+" ist in dem Zeitraum schon belegt":"In dem Zeitraum nicht frei"}
 // Offener Mietvertrag im Formular: nichts geht verloren (gleiche Rückfrage wie bisher, ein angefangener neuer kommt in den Papierkorb)
-function buFormFrei(){if(!NEU)return !(ungespeichert()&&!confirm("Deine Änderungen am offenen Mietvertrag gelten noch nicht. Trotzdem weiter?"));
+function buFormFrei(){if(!NEU)return !(ungespeichert()&&!confirm("Ihre Änderungen am offenen Mietvertrag gelten noch nicht. Trotzdem weiter?"));
   if(!neuInArbeit())return true;
   if(!confirm("Sie schreiben gerade einen neuen Mietvertrag für "+$("name").value.trim()+".\n\nOK = beiseitelegen (liegt im Papierkorb, dort Wiederherstellen)\nAbbrechen = dort weitermachen")){zeige("vertrag");return false}
   try{const e=entwurfSchnappschuss(),pk=JSON.parse(localStorage.getItem("mietixPapierkorb")||"[]")||[];
@@ -4379,7 +4382,7 @@ function buUnterschreiben(){setTimeout(()=>{const f=fehltNoch();if(f.length){ges
   if(SICHT==="vertrag"&&NEU&&!aktuell()){if(PAD.padV.wert())return;FOLGE={nr:"",liste:[["padV","Mietvertrag"]],i:0,fertig:[]};folgeWeiter();return}
   kundeUnterschreibt()},400)}
 // Dieselbe Buchung nochmal öffnen: der angefangene Mietvertrag geht ohne Frage weiter, nichts kommt in den Papierkorb (10.11.2026, Prüfung Buchungen Punkt 1)
-function buGleich(x){if(!NEU||!x||!neuInArbeit())return false;const n=t=>String(t||"").trim().toLowerCase().replace(/\s+/g," ");return (x.id&&ANFRAGE===x.id)||(!!x.name&&n(x.name)===n($("name").value))}
+function buGleich(x){if(!NEU||!x||!neuInArbeit())return false;const n=t=>String(t||"").trim().toLowerCase().replace(/\s+/g," ");if(x.id&&ANFRAGE)return ANFRAGE===x.id;return !!x.name&&n(x.name)===n($("name").value)}   /* Fehler 8 (05.12.2026): gehört der Entwurf zu einer anderen Anfrage, ist es nicht derselbe, auch bei gleichem Namen */
 function buBereitAnfrage(x){if(buGleich(x)){zeige("vertrag");buUnterschreiben();return}if(!buFormFrei())return;leeren();uebernehmeAnfrage(x);zeige("vertrag");buUnterschreiben()}
 function buBereitVorgang(v){if(!(WAHL===v.nr&&!NEU)&&!buFormFrei())return;WAHL=v.nr;NEU_FREI=true;vertragLaden(v);zeige("vertrag");buUnterschreiben()}
 
@@ -5038,7 +5041,8 @@ window.addEventListener("mietix-abgleich",e=>{if(!ANFRAGE||!(e.detail||[]).inclu
   history.replaceState(null,"",location.pathname);entwurfBeiseite();leeren();NAV=["vertrag"];
   const setzen=()=>{if(a){const f=fahrzeugListe().find(f=>f.name===a);if(f)waehleAuto(f);else{AUTO=a;$("modell").value=a}}
     if(vD)$("vonD").value=vD;if(q.get("bis"))$("bisD").value=q.get("bis");if(q.get("vonU"))$("vonU").value=q.get("vonU");if(q.get("bisU"))$("bisU").value=q.get("bisU");tipps()};
-  setzen();zeige("vertrag");setTimeout(setzen,1500)})();   // nochmal, wenn die Preisdatei da ist (Preis, Kaution)
+  setzen();zeige("vertrag");let getippt=false;const merk=()=>{getippt=true},EV=["input","change","wahl"];EV.forEach(e=>$("s_vertrag").addEventListener(e,merk,true));
+  setTimeout(()=>{EV.forEach(e=>$("s_vertrag").removeEventListener(e,merk,true));if(!getippt)setzen()},1500)})();   // nochmal, wenn die Preisdatei da ist (Preis, Kaution); Fehler 12 (05.12.2026): nicht, wenn inzwischen getippt wurde
 setTimeout(zeichneHeute,0);   // erst wenn der Abgleich-Baustein geladen ist
 // Von der Zentrale: ?nr=000532&zeige=uebergabe springt direkt in das Formular
 (()=>{const q=new URLSearchParams(location.search),nr=q.get("nr"),z=q.get("zeige");if(!nr&&!z)return;history.replaceState(null,"",location.pathname);
@@ -5158,7 +5162,7 @@ window.addEventListener("mietix-abgleich",()=>{const sig=["mietixVorgaenge","mie
 const lies=(k,d)=>{try{return JSON.parse(localStorage.getItem(k)||"")||d}catch(e){return d}};
 const schreib=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}};   // false: nicht gespeichert, roter Hinweis kommt aus stil/schutz.py
 const norm=s=>String(s||"").toLowerCase().replace(/ä/g,"ae").replace(/ö/g,"oe").replace(/ü/g,"ue").replace(/ß/g,"ss").replace(/ı/g,"i").replace(/ł/g,"l").replace(/ø/g,"o").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();   // Çelik findet man auch als celik, Yılmaz als yilmaz (06.11.2026)
-const ziffern=n=>String(n||"").replace(/\D/g,"").replace(/^0049/,"0").replace(/^49/,"0");
+const ziffern=n=>String(n||"").replace(/\(0\)/g,"").replace(/\D/g,"").replace(/^0049/,"0").replace(/^49/,"0");   /* Fehler 16 (05.12.2026): „+49 (0) 170“ wird 0170, nicht 00170 */
 const de=s=>s&&/^\d{4}-\d{2}-\d{2}$/.test(s)?s.split("-").reverse().join("."):String(s||"");
 const heute=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const zahl=s=>{if(typeof s==="number")return s;s=String(s||"").replace(/[^\d,.-]/g,"");if(!s)return 0;
@@ -5243,8 +5247,8 @@ function alter(geb){if(!/^\d{4}-\d{2}-\d{2}$/.test(geb||""))return null;const g=
   let a=h.getFullYear()-g.getFullYear();if(h.getMonth()<g.getMonth()||(h.getMonth()===g.getMonth()&&h.getDate()<g.getDate()))a--;return a>0&&a<120?a:null}
 function passt(e,tok){const t=norm(tok),z=ziffern(tok);
   if(t&&(norm(e.name).includes(t)||(e.namen||[]).some(n=>norm(n).includes(t))||norm(e.ort).includes(t)||norm(e.anschrift).includes(t)||norm(e.email).includes(t)||norm(e.gebort).includes(t)))return true;
-  if(z.length>=3&&ziffern(e.telefon).includes(z))return true;
-  if(e.geb&&(de(e.geb).includes(tok.trim())||e.geb.includes(tok.trim())))return true;
+  const zr=String(tok).replace(/\D/g,""),tz=ziffern(e.telefon);if(z.length>=3&&(tz.includes(z)||(zr.length>=3&&tz.includes(zr))))return true;   /* Fehler 29 (05.12.2026): „4915“ findet auch „0170 4915 …“ */
+  {const tt=tok.trim();if(e.geb&&(/[.-]/.test(tt)||/^\d{4}$/.test(tt))&&(de(e.geb).includes(tt)||e.geb.includes(tt)))return true}   /* Fehler 30 (05.12.2026): Geburtsdatum nur bei Datum (mit Punkt) oder Jahr, nicht bei jeder Ziffernfolge */
   if(/^\d{1,2}\.\d{1,2}\.?$/.test(tok.trim())&&e.geb){const p=tok.trim().replace(/\.$/,"").split(".");if(e.geb.slice(5)===p[1].padStart(2,"0")+"-"+p[0].padStart(2,"0"))return true}
   return false}
 function finde(text,liste){const tok=String(text||"").trim().split(/\s+/).filter(Boolean);if(!tok.length)return[];
@@ -5886,7 +5890,7 @@ let pwSetzen=false,linkFehler="";
 /* ---------- Anzeige: Anmeldung oder Stand ---------- */
 const esc=s=>String(s).replace(/[&<>"]/g,x=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[x]));
 function zeigen(){const el=document.getElementById("abgleich");if(!el)return;
-  if(sitzung&&pwSetzen){el.innerHTML='<div class="abgl"><b>Passwort festlegen</b><div class="abgl-text">Für '+(sitzung.email||"dieses Konto")+'. Damit meldest du dich auf allen Geräten an, auch für die Brücke. Mindestens 8 Zeichen.</div>'+
+  if(sitzung&&pwSetzen){el.innerHTML='<div class="abgl"><b>Passwort festlegen</b><div class="abgl-text">Für '+(sitzung.email||"dieses Konto")+'. Damit melden Sie sich auf allen Geräten an, auch für die Brücke. Mindestens 8 Zeichen.</div>'+
     '<input id="ablNeu" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Neues Passwort (sichtbar, damit kein Tippfehler)">'+
     '<button id="ablSetzen" type="button">Passwort speichern</button><div class="abgl-fehler" id="ablFehler"></div></div>';
     document.getElementById("ablSetzen").onclick=async()=>{const pw=document.getElementById("ablNeu").value,f=document.getElementById("ablFehler");
@@ -6166,7 +6170,7 @@ zeigen();abgleichen();auslagernBald();
     "h2,.karte h2,h2.gruppe,.feldname,.sTitel{text-transform:none!important;letter-spacing:-.2px!important;font-size:17px!important;font-weight:700!important;color:#1C1C1E!important}"+
     (istStart?"":"header{display:block!important;padding-left:16px!important;padding-right:16px!important}header h1,.topbar h1{margin:0!important;padding:0!important}"+
       ".mxTop{display:flex;align-items:center;justify-content:space-between;min-height:34px;margin-bottom:4px}"+
-      "header h1 .mxTitel,.topbar h1 .mxTitel{font-size:28px;font-weight:800;letter-spacing:-.5px;color:#1C1C1E!important;transition:font-size .15s}"+
+      "header h1 .mxTitel,.topbar h1 .mxTitel{font-size:28px;font-weight:800;letter-spacing:-.5px;color:#1C1C1E!important}"+
       "html.mxKlein header h1 .mxTitel,html.mxKlein .topbar h1 .mxTitel{font-size:18px}html.mxKlein .mxTop{min-height:0;margin-bottom:0}"+
       ".topbar{display:block!important;padding:calc(10px + env(safe-area-inset-top)) 16px 10px!important}.topbar .brand,.topbar .brand-sub{display:none!important}")+
     /* App-Gefühl: nichts markieren, nicht zoomen, kein grauer Tipp-Schatten */
