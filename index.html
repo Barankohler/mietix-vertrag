@@ -965,7 +965,7 @@ function speichern(){if(!pruefe())return;const w=id=>$(id)?Math.round(zahl($(id)
       // W10 (02.12.2026): Kaution = Einbehalt + Zurück (+ mit der Miete verrechnet). Nur eines geändert: das andere rechnet sich mit. Beides von Hand und es passt nicht: roter Hinweis.
       {const kau=Math.round(+kr.kaution||n0(((v.zahlung||{}).kaut||{}).betrag)||0),mi=Math.round(+k.miete||0);
         if(kau>0&&(k.verrechnet||k.teil)){if(ein!==warEin&&zur===warZur){k.betrag=Math.max(0,kau-ein-mi);k.gesamt=ein+mi}
-          else if(zur!==warZur&&ein===warEin&&k.verrechnet){k.einbehalt=Math.max(0,kau-zur-mi);k.gesamt=k.einbehalt+mi}
+          else if(zur!==warZur&&ein===warEin&&(k.verrechnet||k.teil)){k.einbehalt=Math.max(0,kau-zur-mi);k.gesamt=k.einbehalt+mi}
           else if(ein!==warEin&&zur!==warZur&&ein+zur+mi!==kau&&window.mxFehler)setTimeout(()=>mxFehler("Kaution "+kau+" € passt nicht: Einbehalt "+ein+" € und Zurück "+zur+" €"+(mi?" und mit der Miete verrechnet "+mi+" €":"")+" ergeben "+(ein+zur+mi)+" €. Bitte prüfen.",9000),300)}}}}
   if(JSON.stringify(v)===vorher){window.mxZu();return}   // nichts geändert
   const m=ichMail();if(m)v.geaendert={wer:m,am:jetzt};
@@ -1047,7 +1047,9 @@ function storno(id,o){o=o||{};const f=blatt(),a=lies("mietixAnfragen",[]).find(x
       '<div class="stZw"><button type="button" class="gt" id="eStWa">Per WhatsApp senden</button><button type="button" class="rt" id="eStKo">Kopieren</button></div><div class="stUnten"><button type="button" class="mxAe" id="eStR">Rückgängig</button></div>';
     $("eStWa").onclick=()=>window.nkWa(a.nummer,$("eStT").value);
     $("eStKo").onclick=()=>window.nkKopieren($("eStT").value);
-    $("eStR").onclick=()=>{const l2=lies("mietixAnfragen",[]),i=l2.findIndex(x=>x&&x.id===id);if(i>=0){l2[i]=JSON.parse(vorher);if(!schreib("mietixAnfragen",l2))return;einKnopf()}window.mxZu();NACHHER();if(o.fertig)o.fertig()}};
+    $("eStR").onclick=()=>{const l2=lies("mietixAnfragen",[]),i=l2.findIndex(x=>x&&x.id===id);if(i>=0){const a0=JSON.parse(vorher),c=l2[i];   /* Fehler 36 (05.12.2026): nur Status, Storno und den Verlaufseintrag zurück, Änderungen dazwischen bleiben */
+      c.status=a0.status;if(a0.storno===undefined)delete c.storno;else c.storno=a0.storno;if(Array.isArray(c.verlauf)){c.verlauf=c.verlauf.filter(q=>q.am!==jetzt);if(!Array.isArray(a0.verlauf)&&!c.verlauf.length)delete c.verlauf}
+      if(!schreib("mietixAnfragen",l2))return;einKnopf()}window.mxZu();NACHHER();if(o.fertig)o.fertig()}};
   window.mxAuf("fAendern");if(typeof window.mxEinheit==="function")window.mxEinheit()}
 // Knopf „Ändern“: auch innerhalb einer Zeile, die sonst in die Mappe führt
 function auslesen(e){const k=e.target.closest&&e.target.closest("[data-mxza]");if(!k)return null;e.preventDefault();e.stopPropagation();return k.dataset.mxza}
@@ -1580,7 +1582,7 @@ window.mxZahlung={storno,anfragePosten,geh,oeffne,verlInRest,posten,gespeichert,
     <div class="ergebnis" id="eErgebnis">Endabrechnung: noch nichts zu berechnen.</div>
     <div class="nkBlock" id="eKopieren"></div>
     <div class="kurz" id="kRZeit"><span></span><a href="#">ändern</a></div>
-    <div id="wRZeit"><div class="drei"><div><label>Datum Rückgabe</label><input id="rD" type="date"></div><div><label>Uhrzeit Rückgabe</label><input id="rU" type="time"></div></div>
+    <div id="wRZeit"><div class="drei"><div><label>Datum Rückgabe</label><input id="rD" type="date"></div><div><label>Uhrzeit Rückgabe</label><input id="rU" type="time"></div></div><div id="rUHinweis"></div>
     <label>Ort der Rückgabe</label><input id="rOrt"></div>
   </div>
   <!-- Mehrkilometer und Abrechnung mit der Kaution, eine Rechnung (Baran 04.11.2026, Bild Mietix_Vorschlag_Rueckgabe_Abrechnung) -->
@@ -1990,7 +1992,7 @@ const an=i=>$(i).classList.contains("an"), setzeAn=(i,w)=>$(i).classList.toggle(
 const gruppe=n=>document.querySelector('[data-gruppe="'+n+'"]');
 const gw=n=>chipWert(gruppe(n)), gs=(n,w)=>{if(w!==undefined)chipWahl(gruppe(n),w)};
 /* Kaution: Geld oder Fahrzeug, oben bei den Zahlungen gewählt, unten im Papier angekreuzt (30.10.2026, Baran) */
-let KAUT_MERK="",KAUT_IST="geld";
+let KAUT_MERK="",KAUT_IST="geld",KAUT_NR="";   /* E2 (07.12.2026): KAUT_NR = Mietvertrag, zu dem KAUT_MERK gehört */
 // Kautionsart: geld, fahrzeug oder beides (1.11.2026, Baran: manche lassen ihr Auto da und zahlen noch Geld dazu)
 function mitFz(a){return a==="fahrzeug"||a==="beides"}function mitGeld(a){return a!=="fahrzeug"}
 function kautAnzeigen(){const k=$("kautWahl");if(!k)return;const a=gw("k_art")||"geld";
@@ -2025,6 +2027,7 @@ function mvBelegtZeigen(){const el=$("mvBelegt");if(!el)return;const auto=$("mod
 function tipps(){zeitraumMarken();mvBelegtZeigen();   // Auswahl sichtbar (1.11.2026): passender Zeitraum-Knopf bleibt markiert
   const t=tage(),p=autoPreis($("modell").value.trim());
   pbTipp($("preisTipp"),null,0,0,false,null,null,0);$("kmTipp").innerHTML="";   // leert Hinweis und Preis pro Tag
+  if($("vonD").value&&$("bisD").value&&$("bisD").value<$("vonD").value){$("kmTipp").innerHTML='<b style="color:#C4161C">Rückgabe liegt vor der Übergabe. Bitte das Datum prüfen.</b>';return}   /* Fehler 24 (05.12.2026): kein 1-Tages-Preis ohne Warnung */
   if(p&&t&&$("vonD").value){const start=(new Date($("vonD").value+"T12:00").getDay()+6)%7;   // Wochentag mittags wie listenpreis, sonst auf Geräten westlich von Deutschland ein Tag früher (Fehlerliste F72, 24.11.2026)
     const roh=wochenmiete(p,start,t)*(1-D.rabatt[Math.min(t,D.days)-1]),m=Math.round(roh),rab=mvRab(),mR=Math.round(roh*(1-rab/100)),schl=$("modell").value.trim()+"|"+$("vonD").value+"|"+$("bisD").value+"|"+rab;   // einmal am Ende runden (05.11.2026)
     // Barans Regel 05.11.2026: Preis und km, die nicht von Hand getippt sind, gehen beim Ändern mit. Abgemachter Betrag bleibt, solange sich nichts ändert.
@@ -2055,6 +2058,8 @@ function paketZeichnen(){const mod=$("modell").value.trim(),p=autoPreis(mod),st=
     tipps();summe();$("s_vertrag").dispatchEvent(new Event("input"))})}
 // Schnellwahl Mietzeitraum: spart den Datumswähler
 const plusTage=(isoS,n)=>{const d=new Date(isoS+"T12:00");d.setDate(d.getDate()+n);return iso(d)};
+/* A6 (07.12.2026): Erinnerung gilt nur, wenn sie für das jetzige Abholdatum gesendet wurde (wie schonFuer auf der Startseite, F29) */
+const erinnertFuer=v=>!!v.erinnert&&(typeof v.erinnert!=="string"||!/^[0-9]{4}-[0-9]{2}-[0-9]{2}/.test(v.erinnert)||v.erinnert.slice(0,10)>=plusTage(v.vonD,-1));
 [...$("schnellVon").children].forEach(c=>c.onclick=()=>{const h=iso(new Date());let v=h;
   if(c.dataset.t==="1")v=plusTage(h,1);
   if(c.dataset.t==="fr"){const w=new Date().getDay();v=plusTage(h,(5-w+7)%7)}
@@ -2082,7 +2087,7 @@ function kommaWarnung(el){const w=String(el.value||"").trim();if(/^\d{1,3},\d{3}
 $("preis1").addEventListener("input",()=>{if($("paketKm").value)paketZeichnen()});
 ["vonD","bisD","modell"].forEach(i=>$(i).addEventListener("input",tipps));
 ["vonU","bisU"].forEach(i=>["input","change"].forEach(n=>$(i).addEventListener(n,mvBelegtZeigen)));   // Belegt-Hinweis rechnet seit F16 mit Uhrzeit: neue Uhrzeit, Hinweis sofort neu (24.11.2026)
-$("vonD").addEventListener("change",()=>{if(!$("bisD").value&&$("vonD").value){const d=new Date($("vonD").value);d.setDate(d.getDate()+1);$("bisD").value=iso(d)}tipps()});
+$("vonD").addEventListener("change",()=>{if(!$("bisD").value&&$("vonD").value){const d=new Date($("vonD").value+"T12:00");d.setDate(d.getDate()+1);$("bisD").value=iso(d)}tipps()});
 // Zahlart antippen: "Bezahlt am" bekommt heute, wenn noch leer
 [["z_anz","anzAm"],["z_rest","restAm"],["z_kaut","kautAm"]].forEach(([g,d])=>gruppe(g).addEventListener("wahl",()=>{if(gw(g)&&!$(d).value)$(d).value=iso(new Date())}));
 
@@ -2460,6 +2465,9 @@ function kautAbr(v,ea){const kz=(v.zahlung||{}).kaut||{},k=kz.am&&mitGeld(v.kaut
 // Beim „Auto zurück“: Einbehalt merken, die Posten gelten als bezahlt. Der alte Stand bleibt für „rückgängig“ dabei. In der Excel zählt Miete als Rest, nur der übrige Teil als Einbehalt, nichts doppelt.
 function kautVerrechnen(v,hand){const a=kautAbr(v);if(!a.k||v.kautionRueck)return;const tA=teilSum(v);const h=iso(new Date()),z=v.zahlung=v.zahlung||{},vorher=JSON.stringify({zahlung:z,verl:v.verlaengerungen||[],end:v.endabrechnung||null});
   if(a.nach>0&&hand==null){v.kautionRueck={betrag:0,einbehalt:a.k,gesamt:a.k,kaution:a.k,grund:"Mit offenen Beträgen verrechnet",am:h,abgerechnet:h,posten:a.posten,teil:true,vorher};return}
+  /* K7 (10.12.2026): von Hand weniger einbehalten, als offen ist: wie „Kaution reichte nicht“ (teil). Der Einbehalt deckt zuerst die Kosten, dann die Miete,
+     der Rest bleibt beim Kunden offen. Vorher galt alles Offene als mit der Kaution bezahlt: Geld fehlte (Kosten) oder zählte zu viel (Miete) */
+  if(hand!=null){const zH=Math.max(0,Math.min(a.k,hand)),gH=a.k-zH;if(gH<Math.round(a.summe)){v.kautionRueck={betrag:zH,einbehalt:gH,gesamt:gH,kaution:a.k,grund:"Mit offenen Beträgen verrechnet",am:zH>0?"":h,abgerechnet:h,posten:a.posten,teil:true,vorher};return}}
   anzInRest(v);const zur=hand!=null?Math.max(0,Math.min(a.k,hand)):a.zurueck,gesamt=a.k-zur;let miete=0;const r=z.rest=z.rest||{};
   {const vs=verlZahlen(v,h);
     if(!r.am&&(zahl(r.betrag)||vs)){r.betrag=eur((zahl(r.betrag)||0)+vs);r.art="Kaution";r.am=h;miete=Math.max(0,Math.round(zahl(r.betrag)||0)-tA)}}   // schon per Teilzahlung bezahlt: kommt nicht aus der Kaution   // Rest schon bezahlt: die Verlängerung steckt im Einbehalt
@@ -2515,7 +2523,7 @@ function kautNeuGeht(x){const kr=x.kautionRueck;if(!kr||!kr.vorher||!(kr.verrech
   let w;try{w=JSON.parse(kr.vorher)}catch(e){return false}const r=(x.zahlung||{}).rest||{},e=x.endabrechnung||{};
   return !(r.am&&r.art!=="Kaution"&&!((w.zahlung||{}).rest||{}).am)&&!(e.bezahlt&&e.bezahlt.art!=="Kaution"&&!(w.end||{}).bezahlt)}
 // Zurück zum Stand vor dem Verrechnen, Änderung anwenden, neu verrechnen. Ein von Hand getipptes „Zurück an den Kunden“ bleibt, dann kommt der Grund als Text zurück.
-function kautNeuRechnen(x,aenderung){const kr=x.kautionRueck,hand=!kr.teil&&+kr.betrag!==Math.max(0,(+kr.kaution||0)-(kr.posten||[]).reduce((s,p)=>s+p.b,0))?+kr.betrag:null,grund=kr.grund,endJetzt=x.endabrechnung?JSON.parse(JSON.stringify(x.endabrechnung)):null;
+function kautNeuRechnen(x,aenderung){const kr=x.kautionRueck,hand=(kr.teil?+kr.betrag>0:+kr.betrag!==Math.max(0,(+kr.kaution||0)-(kr.posten||[]).reduce((s,p)=>s+p.b,0)))?+kr.betrag:null,   /* K7b (10.12.2026): auch bei teil */grund=kr.grund,endJetzt=x.endabrechnung?JSON.parse(JSON.stringify(x.endabrechnung)):null;
   kautZurueckNehmen(x);if(endJetzt){if(endJetzt.bezahlt&&endJetzt.bezahlt.art==="Kaution")delete endJetzt.bezahlt;x.endabrechnung=endJetzt}aenderung(x);const soll=kautAbr(x).zurueck;kautVerrechnen(x,hand);
   if(x.kautionRueck&&grund&&!/^Mit /.test(grund))x.kautionRueck.grund=grund;
   return hand!=null&&hand!==soll?"„Zurück an den Kunden“ bleibt bei "+eur(hand)+" €, von Hand getippt. Neu gerechnet wären es "+eur(soll)+" €.":""}
@@ -2883,7 +2891,7 @@ function endText(){const v=aktuell();if(!v)return"";
   {const kr=v.kautionRueck,a=kr&&kr.posten?{k:kr.kaution,posten:kr.posten,zurueck:kr.betrag,nach:kr.teil?nachzahlung(v).summe:0}:kautAbr(v,{mehrkm:e.mehr,satz:e.satz,kmB:e.kmB,auf:e.auf,liter:e.liter,tank:e.tank,versp:e.versp,extra:e.extra,summe:e.summe});
     if(!kr&&E_ZURUECK!=null){a.zurueck=E_ZURUECK;a.nach=0}
     const weitere=a.posten.filter(x=>!/^(Mehrkilometer|Nachtanken|Aufbereitung|Verspätung)/.test(x.t)&&!e.extra.some(y=>y.t===x.t));
-    if(a.k&&!(!kr&&gw("r_auff")==="ja")){t+="\n\nKaution erhalten: "+eur(a.k)+" €";weitere.forEach(x=>{t+="\n"+x.t+": "+eur(x.b)+" €"});t+=a.nach>0?"\n*Noch zu zahlen: "+eur(a.nach)+" €*":"\n*Zurück an Sie: "+eur(a.zurueck)+" €*"}
+    if(a.k&&!(!kr&&gw("r_auff")==="ja")){t+="\n\nKaution erhalten: "+eur(a.k)+" €";weitere.forEach(x=>{t+="\n"+x.t+": "+eur(x.b)+" €"});t+=(a.nach>0?"\n*Noch zu zahlen: "+eur(a.nach)+" €*":"")+(a.nach>0&&!(a.zurueck>0)?"":"\n*Zurück an Sie: "+eur(a.zurueck)+" €*")}
     else if(!a.k&&weitere.length){t+="\n";weitere.forEach(x=>{t+="\n"+x.t+": "+eur(x.b)+" €"});t+="\n*Noch zu zahlen: "+eur(a.summe)+" €*"}}
   return t}
 function endWa(){const v=aktuell();if(v)nkWa(v.telefon,endText())}   // direkt der Chat mit dem Kunden (Liste Punkt 16)
@@ -3067,7 +3075,7 @@ function hauptText0(){const k=$("haupt");k.classList.remove("aus");if(gesperrt(S
 let nrVonHand=false;$("nr").addEventListener("input",()=>nrVonHand=true);
 // Doppelbelegung: ein anderer Mietvertrag (nicht zurück), eine gebuchte Anfrage oder eine Sperre mit demselben Auto im Zeitraum
 const nameGleich=(a,b)=>String(a||"").toLowerCase().replace(/\s+/g,"")===String(b||"").toLowerCase().replace(/\s+/g,"");
-window.addEventListener("mietix-nummer-neu",e=>{const d=e.detail||{};if(WAHL===d.alt&&(!$("name").value||nameGleich($("name").value,d.name))){WAHL=d.neu;$("nr").value=d.neu;nrVonHand=true}});   // Abgleich hat wegen gleicher Nummer neu nummeriert: offenes Formular zieht mit (05.11.2026)
+window.addEventListener("mietix-nummer-neu",e=>{const d=e.detail||{};if(KAUT_NR&&KAUT_NR===d.alt)KAUT_NR=d.neu;   /* E2d */if(WAHL===d.alt&&(!$("name").value||nameGleich($("name").value,d.name))){WAHL=d.neu;$("nr").value=d.neu;nrVonHand=true}});   // Abgleich hat wegen gleicher Nummer neu nummeriert: offenes Formular zieht mit (05.11.2026)
 // Übergeben und überzogen: das Auto ist nicht da, bis die Rückgabe gemacht ist (04.11.2026)
 function bisWirklich(x){const h=iso(new Date());return x.ueb&&x.status!=="zurück"&&x.bisD<=h?plusTage(h,1):x.bisD}
 // Mit Uhrzeit über buBelegt wie die Neue Buchung (Fehlerliste F16, 24.11.2026): Wechsel am selben Tag (10:00 zurück, 14:00 die nächste) ist kein Alarm mehr,
@@ -3095,6 +3103,11 @@ function vertragSpeichern(){if($("haupt").textContent==="Wird gespeichert …")r
   if(neu&&!navigator.onLine&&!confirm("Kein Internet: Die Nummer "+v.nr+" ist nur vorläufig.\n\nBitte am anderen Handy nicht gleichzeitig einen neuen Mietvertrag anlegen, sonst gibt es die Nummer doppelt.\n\nOK = trotzdem weiter"))return;
   const altV=vorgaenge().find(x=>x.nr===v.nr);
   {const grund=geldZusammen(v,altV)||stammZusammen(v,altV);if(grund){meldungRot(grund);return}}
+  /* E1 (07.12.2026): sammle baut die Anzahlung nur aus Betrag, Zahlart und Tag; die Markierung inRest (die nie bezahlte Anzahlung steckt im Rest) ging beim
+     Speichern verloren, dann holte „Rückgabe rückgängig“ oder die Neuberechnung der Kaution sie nicht zurück. Übernommen wird nur inRest und nur, wenn die
+     gespeicherte und die neue Anzahlung beide leer sind und keinen Tag haben. Ist die Anzahlung inzwischen eingetragen (Formular oder „Zahlungen ändern“),
+     gilt die Eingabe allein: ein inRest daran würde beim Zurücknehmen die eingetragene Zahlung auf „nicht bezahlt“ zurücksetzen */
+  {const aa=((altV||{}).zahlung||{}).anz,na=(v.zahlung||{}).anz;if(aa&&na&&aa.inRest&&na.inRest===undefined&&!Math.round(zahl(aa.betrag)||0)&&!aa.am&&!Math.round(zahl(na.betrag)||0)&&!String(na.am||"").trim())na.inRest=aa.inRest}
   // Unterschrift im Formular nicht angefasst (11.11.2026 nachts, Prüfung D A1): Es gilt die gespeicherte. Ein altes Formular löscht nie eine Unterschrift,
   // die inzwischen am iPad oder in einem anderen Fenster geleistet wurde. Mit dem Löschen-Knopf gelöscht ist angefasst und bleibt gelöscht
   if(altV&&LADE&&LADE.nr===v.nr&&typeof LADE.u==="string"&&(PAD.padV.wert()||"")===LADE.u&&(altV.unterschrift||"")!==LADE.u)
@@ -3145,7 +3158,7 @@ function vertragSpeichern(){if($("haupt").textContent==="Wird gespeichert …")r
   const fertig=()=>{if(schonFertig)return;schonFertig=true;
     if(!merke(v)){if(window.mxVoll)mxVoll();else meldungRot("Nicht gespeichert: Der Speicher auf diesem Gerät ist voll. Das Formular bleibt offen, das Getippte bleibt stehen.");return}   // eine Meldung, dieselbe wie überall (Prüfung D A10)
     if(LADE&&LADE.nr===v.nr){const u=(aktuell()||{}).unterschrift||"";if((PAD.padV.wert()||"")!==u)PAD.padV.setzen(u);LADE.u=u}   // gespeicherte Unterschrift steht wieder im Formular
-    if(!vorgaenge().some(x=>x.nr===v.nr)){meldung("Nicht gespeichert, bitte Baran Bescheid geben");return}try{if(+v.nr>(+(localStorage.getItem("mietixHoechsteNr")||0)||0))localStorage.setItem("mietixHoechsteNr",String(+v.nr))}catch(x){}ANFRAGE=null;nrVonHand=true;$("nr").value=v.nr;NEU=false;GELADEN={};standMerken();altWeg(v.nr);if(LADE&&LADE.nr===v.nr&&LADE.geld)LADE.geld={form:geldAusForm(),ge:geldAusV(aktuell()||v)};
+    if(!vorgaenge().some(x=>x.nr===v.nr)){meldung("Nicht gespeichert, bitte Baran Bescheid geben");return}KAUT_NR=v.nr;   /* E2d: Merker gehört jetzt zu dieser endgültigen Nummer */try{if(+v.nr>(+(localStorage.getItem("mietixHoechsteNr")||0)||0))localStorage.setItem("mietixHoechsteNr",String(+v.nr))}catch(x){}ANFRAGE=null;nrVonHand=true;$("nr").value=v.nr;NEU=false;GELADEN={};standMerken();altWeg(v.nr);if(LADE&&LADE.nr===v.nr&&LADE.geld)LADE.geld={form:geldAusForm(),ge:geldAusV(aktuell()||v)};
     const voll=aktuell();schritte();
     $("vSenden").classList.remove("versteckt");$("vSenden").onclick=e=>{e.preventDefault();teilen(aktuell())};
     // Übergabe heute oder schon fällig: gleich weiter; liegt sie in der Zukunft oder ist sie schon gemacht: zur Mappe
@@ -3214,7 +3227,7 @@ $("haupt").onclick=()=>{
     const kautZurueck=((v.zahlung||{}).kaut||{}).am&&!v.kautionRueck;
     zeigeErsetzt("mappe");
     const kB=zahl(((v.zahlung||{}).kaut||{}).betrag)||0,kAkt=kautZurueck&&kB&&!v.schaden?[{t:"Kaution "+eur(kB)+" € komplett zurück",voll:!e.summe&&!offenBetrag(v),f:()=>kautVoll(v.nr)}]:[],oM=Math.round(offenBetrag(v));
-    const krA=v.kautionRueck;if(krA&&krA.verrechnet&&krA.betrag>0&&!krA.am){nachSheet("✓ Auto ist zurück","Haben Sie die Kaution schon zurückgegeben?",[{t:"Ja, "+eur(krA.betrag)+" € zurückgegeben",voll:true,f:()=>{kautAusgezahlt(v.nr);zeichneMappe();meldung("✓ Kaution "+eur(krA.betrag)+" € zurückgegeben")}},{t:"Später zurückgeben",f:()=>{zeichneMappe();meldung("Steht unter „Kaution zurückgeben“")}},{t:"Endabrechnung per WhatsApp an den Kunden",wa:true,text:()=>endText(),tel:()=>v.telefon,f:()=>endWa(),bleibt:true}]);
+    const krA=v.kautionRueck;if(krA&&(krA.verrechnet||krA.teil)&&krA.betrag>0&&!krA.am){nachSheet("✓ Auto ist zurück","Haben Sie die Kaution schon zurückgegeben?",[{t:"Ja, "+eur(krA.betrag)+" € zurückgegeben",voll:true,f:()=>{kautAusgezahlt(v.nr);zeichneMappe();meldung("✓ Kaution "+eur(krA.betrag)+" € zurückgegeben")}},{t:"Später zurückgeben",f:()=>{zeichneMappe();meldung("Steht unter „Kaution zurückgeben“")}},{t:"Endabrechnung per WhatsApp an den Kunden",wa:true,text:()=>endText(),tel:()=>v.telefon,f:()=>endWa(),bleibt:true}]);
       $("nach").querySelector(".unter").insertAdjacentHTML("afterend",'<div class="abGr"><span>Zurück an den Kunden</span><span>'+eur(krA.betrag)+' €</span></div>');
       {const zl=$("nachZu");zl.insertAdjacentHTML("beforebegin",'<div class="unter" style="text-align:center;margin-top:8px">Später: bleibt unter „Kaution zurückgeben“, bis Sie es erledigen.</div>');zl.style.setProperty("display","none","important");if(zl.nextElementSibling)zl.nextElementSibling.style.setProperty("display","none","important");
         const kn=$("nach").querySelectorAll("[data-i]");if(kn[0]){kn[0].style.setProperty("background","#1E8E4E","important");kn[0].style.setProperty("color","#fff","important")}if(kn[1]){kn[1].style.setProperty("background","#E9E9EE","important");kn[1].style.setProperty("border","0","important")}}}
@@ -3368,8 +3381,9 @@ function stammZusammen(v,alt){if(!LADE||LADE.nr!==v.nr||!LADE.stamm||!alt)return
   STAMM_F.forEach(([k,n])=>{const f0=L0[k],fN=v[k],sN=alt[k];if(stGleich(k,fN,f0)){if(!stGleich(k,sN,f0))v[k]=sN}else if(!stGleich(k,sN,f0)&&!stGleich(k,sN,fN))streit.push(n)});
   return streit.length?"Nicht gespeichert: "+streit.join(", ")+" inzwischen in einem anderen Fenster geändert, bitte neu öffnen.":""}
 // Gespeicherten Mietvertrag ins Formular holen (ansehen, ändern, noch einmal drucken). Speichern ersetzt ihn unter derselben Nummer.
-function vertragLaden(v){if(kzUmstellbar(v)&&kzUmstellen())v=vorgaenge().find(x=>x.nr===v.nr)||v;   // altes Kennzeichen beim Öffnen umstellen (11.11.2026)
-  entwurfAus=true;leeren();NEU=false;$("nr").value=v.nr;nrVonHand=true;WAHL=v.nr;
+function vertragLaden(v){const kautMerk=v&&v.nr===KAUT_NR?KAUT_MERK:"";   /* E2 (07.12.2026): kein Kautionsbetrag eines früheren Kunden, derselbe Vertrag behält ihn */
+  if(kzUmstellbar(v)&&kzUmstellen())v=vorgaenge().find(x=>x.nr===v.nr)||v;   // altes Kennzeichen beim Öffnen umstellen (11.11.2026)
+  entwurfAus=true;leeren();KAUT_MERK=kautMerk;KAUT_NR=v.nr;NEU=false;$("nr").value=v.nr;nrVonHand=true;WAHL=v.nr;
   ["name","anschrift","geb","gebort","telefon","email","kz","fin","km","preis1","zf","preis2","vonD","vonU","bisD","bisU","freikm","mvRab","mehrkm","paketKm","paketPreis","kfz","sb"].forEach(k=>{if(v[k]!==undefined&&v[k]!==null)$(k).value=v[k]});
   AUTO=v.auto;$("modell").value=v.auto;zeichneAutos();
   const z=v.zahlung||{};[["anz","anzB","z_anz","anzAm"],["rest","restB","z_rest","restAm"],["kaut","kautB","z_kaut","kautAm"]].forEach(([k,b,g,d])=>{const x=z[k]||{};$(b).value=x.betrag==null?"":x.betrag;gs(g,x.art||"");$(d).value=x.am||""});
@@ -3452,10 +3466,10 @@ function schritte(){const el=$("schritte");if(!el)return;
       '<a href="#" id="sNeu" class="hinweis" style="display:block;margin-top:8px">Das ist Mietvertrag '+esc(v.nr)+'. Einen anderen, neuen Mietvertrag anfangen?</a>':"");
   const te=$("sTeilen");if(te)te.onclick=e=>{e.preventDefault();teilenBlatt(v)};const ku=$("sKunde");if(ku)ku.onclick=kundeUnterschreibt;
   [...el.querySelectorAll("[data-s]")].forEach(c=>c.onclick=()=>{if(c.dataset.s==="vertrag"){if(bearbeitet())return;vertragLaden(v)}zeigeErsetzt(c.dataset.s)});   // Wechsel in der Schrittleiste stapelt nicht (10.11.2026)
-  const n=$("sNeu");if(n)n.onclick=e=>{e.preventDefault();if(ungespeichert()&&!confirm("Deine Änderungen an Mietvertrag "+v.nr+" gelten noch nicht. Trotzdem einen neuen Mietvertrag anfangen?"))return;leeren();schritte();meldung("Neuer Mietvertrag, leeres Formular")};
+  const n=$("sNeu");if(n)n.onclick=e=>{e.preventDefault();if(ungespeichert()&&!confirm("Ihre Änderungen an Mietvertrag "+v.nr+" gelten noch nicht. Trotzdem einen neuen Mietvertrag anfangen?"))return;leeren();schritte();meldung("Neuer Mietvertrag, leeres Formular")};
   ungespeichertZeigen();miniStand(v,st.map(([x,t,ok])=>[x,t.split(" + ")[0],ok]));schritteStand()
   const a=$("sAlle");if(a)a.onclick=e=>{e.preventDefault();WAHL_OFFEN=!WAHL_OFFEN;schritte()};
-  const weg=ziel=>e=>{e.preventDefault();if(SICHT==="vertrag"&&ungespeichert()&&!confirm("Deine Änderungen an Mietvertrag "+v.nr+" gelten noch nicht. Trotzdem schließen?"))return;zeigeErsetzt(ziel)};   // „‹ Übersicht“: liegt die Übersicht darunter, dorthin zurück, sonst ersetzt sie das Formular
+  const weg=ziel=>e=>{e.preventDefault();if(SICHT==="vertrag"&&ungespeichert()&&!confirm("Ihre Änderungen an Mietvertrag "+v.nr+" gelten noch nicht. Trotzdem schließen?"))return;zeigeErsetzt(ziel)};   // „‹ Übersicht“: liegt die Übersicht darunter, dorthin zurück, sonst ersetzt sie das Formular
   const sm=$("sMappe");if(sm)sm.onclick=weg("mappe");const sx=$("sX");if(sx)sx.onclick=weg("vertraege")}
 
 /* ---------- Kaution-Auto in der Übergabe, Schaden in der Rückgabe (30.10.2026, Baran: einfacher, gut verbunden) ---------- */
@@ -3489,7 +3503,7 @@ function schadenZeigen(){$("schadenSlot").classList.toggle("versteckt",gw("r_auf
   if(keep==="uebergabe"){const an=mitFz(v.kautionArt);$("svSlot").classList.toggle("versteckt",!an);if(an&&neu){SICHT="ueberlassung";_fl(true);SICHT=keep}}
   if(keep==="rueckgabe"){if(neu){SICHT="schaden";_fl(true);SICHT=keep}schadenZeigen()}
   if(neu){kurzZu();if(keep==="uebergabe"||keep==="rueckgabe"){try{wacheW0()[v.nr+"|"+keep]=protSchnappschuss(keep)}catch(e){}wacheNeu(keep,v.nr)}protHolen();kurzAlle()}else kurzAlle();   // Stand vor dem Entwurf: für „Neu laden, Getipptes bleibt“ (11.11.2026)   // erst aufräumen, dann den Stand holen, sonst löscht kurzZu die Ja/Nein-Antworten wieder
-  if(keep==="rueckgabe"){verspZeigen();eRechne();rOffenZeigen()}}}
+  if(keep==="rueckgabe"){verspZeigen();eRechne();rOffenZeigen();rUHinweis()}}}
 // Noch abkassieren bei der Rückgabe: offene Restmiete (mit Verlängerung, wenn sie im Rest steckt) und offener Aufpreis der Verlängerung
 function rOffenZeigen(){const k=$("rOffen"),v=aktuell();if(!k)return;if(!v||v.status==="zurück"){k.classList.add("versteckt");return}
   const a=(v.zahlung||{}).anz||{},e=eWerte(),ea={mehrkm:e.mehr,satz:e.satz,kmB:e.kmB,auf:e.auf,liter:e.liter,tank:e.tank,versp:e.versp,extra:e.extra,summe:e.summe},n=nachzahlung(v,ea),ab=kautAbr(v,ea);
@@ -3661,7 +3675,7 @@ function vpAuf(){const v=aktuell();if(!v||!(v.verlaengerungen||[]).length)return
       '<input id="vp'+i+'" data-vp inputmode="numeric" autocomplete="off" data-einheit="€" aria-label="Preis" value="'+esc(eur(y.aufpreis||0))+'"><input id="vk'+i+'" data-vk inputmode="numeric" autocomplete="off" data-einheit="km" aria-label="Kilometer" value="'+esc(kmText(Math.round(zahl(y.kmPlus)||0)))+'"></div>'}).join("");
   vpSumme();$("vpWarn").classList.add("versteckt");$("mVerlWeg").hidden=v.status==="zurück";
   if(kr&&kr.vorher&&!kautNeuGeht(v)&&kr.verrechnet){$("vpWarn").textContent="Die Kaution ist schon abgerechnet und ausgezahlt. Die Abrechnung bleibt, der Unterschied steht danach offen oder als Überzahlung da.";$("vpWarn").classList.remove("versteckt")}
-  const vl=(v.verlauf||[]).filter(x=>/^Verlängerung |^Kilometer der Verlängerung/.test(x.was)).slice(-3);$("vpVerlauf").innerHTML=vl.map(x=>"Geändert am "+esc(de(x.am.slice(0,10)).slice(0,6))+", "+esc(x.was)).join("<br>");
+  const vl=(v.verlauf||[]).filter(x=>/^Verlängerung |^Kilometer der Verlängerung/.test(x.was)).slice(-3);$("vpVerlauf").innerHTML=vl.map(x=>"Geändert am "+esc(de((d=>isNaN(d)?String(x.am).slice(0,10):iso(d))(new Date(x.am))).slice(0,6))+", "+esc(x.was)).join("<br>");
   mxAuf("fVPreis");wacheFenster("fVPreis","mietixVorgaenge",v.nr,vpAuf,VP_EW(v.nr));
   v.verlaengerungen.forEach((y,i)=>{const pk=(ew.p||[])[i],kk=(ew.k||[])[i];if(pk!=null&&$("vp"+i))$("vp"+i).value=pk;if(kk!=null&&$("vk"+i))$("vk"+i).value=kk});vpSumme();   // Entwurf erst nach dem Merken (11.11.2026)
   if(typeof window.mxEinheit==="function")mxEinheit()}
@@ -3794,7 +3808,10 @@ function verspZeigen(){const x=verspaetung(),v=aktuell()||{},fest=E_FEST&&E_FEST
   if(!x.std&&!wert){$("verspW").innerHTML="";return}
   $("verspW").innerHTML='<div class="versp">'+(x.std?'Rückgabe '+x.std+' Std. später als vereinbart.':'Verspätung')+'<label for="verspB" style="display:block;margin:8px 0 4px;font-size:14px;font-weight:700;color:#6E6E73">Verspätung von Hand (leer = nichts berechnen)</label><input id="verspB" inputmode="decimal" autocomplete="off" data-einheit="€" value="'+esc(wert)+'"></div>';
   $("verspB").addEventListener("input",e=>{VERSP_HAND=e.target.value.trim();if(E_FEST&&!VERSP_HAND)E_FEST.verspAus=true;eRechne()});if(typeof window.mxEinheit==="function")mxEinheit()}
-["rD","rU"].forEach(i=>$(i).addEventListener("input",()=>{verspZeigen();eRechne()}));
+/* Fehler 22 (05.12.2026): Rückgabe am Übergabetag vor der Uhrzeit der Übergabe: nur ein Hinweis, das Speichern bleibt frei (früher geholt als geplant ist möglich) */
+function rUHinweis(){const e=$("rUHinweis");if(!e)return;const v=aktuell()||{},u=v.ueb||{},ab=String(u.datum||v.vonD||"").slice(0,10),au=String(u.uhr||v.vonU||""),rd=$("rD").value,ru=$("rU").value;
+  e.innerHTML=SICHT==="rueckgabe"&&rd&&ru&&au&&rd===ab&&ru<au?'<div style="margin-top:8px;font-size:14px;font-weight:600;color:#B25000">Uhrzeit der Rückgabe liegt vor der Übergabe ('+esc(au)+' Uhr). Bitte prüfen.</div>':""}
+["rD","rU"].forEach(i=>$(i).addEventListener("input",()=>{verspZeigen();eRechne();rUHinweis()}));
 // Kaution zurück = Kaution minus Zusatzkosten
 function kautionZurueckText(summe){const v=aktuell();if(!v||!mitGeld(v.kautionArt))return"";const k=zahl(((v.zahlung||{}).kaut||{}).betrag);if(!k)return"";
   const of=(summe||0)+Math.round(offenBetrag(v));   // auch offene Miete zählt, wie bei „Noch abkassieren“
@@ -3839,7 +3856,7 @@ function verlaufBlock(v){const vl=v.verlaengerungen||[],tl=(v.teilzahlungen||[])
   if(zahl(a.betrag)&&a.am)L.push({d:a.am,s:0,h:'<div class="vlZ"><span class="vlD">'+kz(a.am)+'</span><span class="vlW"><b>Anzahlung</b>'+(a.art?'<i>'+esc(zaName(a.art))+'</i>':'')+'</span><span class="vlB minus">− '+eur(Math.round(zahl(a.betrag)))+' €</span></div>'});
   {const bez=!!r.am,pp=preisPlus(v),st=bez?'<small class="g">bezahlt'+(pp?" "+eur(Math.max(0,basis-pp))+" €":"")+(r.art?", "+esc(zaName(r.art)):"")+'</small>':'<small class="o">offen</small>';   // Aufschlag steht unter Weitere Kosten (FUND 1)
     L.push({d:v.vonD||"",s:1,h:'<div class="vlZ"><span class="vlD">'+kz(v.vonD)+'</span><span class="vlW"><b>Mietvertrag</b><i>'+esc([wt(v.vonD)+(bis0?" bis "+wt(bis0):""),tage0?tage0+(tage0===1?" Tag":" Tage"):"",km0?kmText(km0)+" km":""].filter(Boolean).join(", "))+'</i></span><span class="vlB">'+eur(basis)+' €<br>'+st+(bez&&r.art!=="Kaution"?'<a href="#" id="mRestWeg">rückgängig</a>':'')+'</span></div>'})}   // (Fehlerliste F60, 24.11.2026)
-  vl.forEach((y,i)=>{const t=verlTage(y),s=verlStand(v,y),km=Math.round(zahl(y.kmPlus)||0),u=[t?"+"+t+(t===1?" Tag":" Tage"):"+ Stunden",km?"+"+kmText(km)+" km":""].filter(Boolean).join(", ");
+  vl.forEach((y,i)=>{const t=verlTage(y),s=verlStand(v,y),km=Math.round(zahl(y.kmPlus)||0),std=!t&&y.bisAlt&&y.bisNeu?Math.max(0,Math.ceil((new Date(y.bisNeu+"T"+(y.uNeu||"10:00"))-new Date(y.bisAlt+"T"+(y.uAlt||"10:00")))/36e5)):0,u=[t?"+"+t+(t===1?" Tag":" Tage"):std?"+"+std+(std===1?" Stunde":" Stunden"):"+ Stunden",km?"+"+kmText(km)+" km":""].filter(Boolean).join(", ");
     L.push({d:y.am||y.bisAlt||"",s:2,h:'<div class="vlZ"><span class="vlD">'+kz(y.am||y.bisAlt)+'</span><span class="vlW"><b>Verlängert bis '+wt(y.bisNeu)+(y.uNeu&&y.uNeu!==(y.uAlt||"")?" "+esc(y.uNeu):"")+'</b><i>'+esc(u)+'</i></span><span class="vlB">'+eur(Math.round(+y.aufpreis||0))+' €<br><small class="'+(s[0]==="g"?"g":"o")+'">'+esc(s[1])+(y.bezahltArt&&s[0]==="g"?", "+esc(zaName(y.bezahltArt)):"")+'</small><a href="#" class="vlAe" data-vpreis>ändern</a></span></div>'})});
   tl.forEach(t=>{const ak=teilAktiv(v,t);L.push({d:t.am||"",s:3,h:'<a href="#" class="vlZ" data-teil="'+esc(t.id)+'"><span class="vlD">'+kz(t.am)+'</span><span class="vlW"><b>Teilzahlung</b><i>'+esc([t.art?zaName(t.art):"",ak?"":"mit dem Rest abgeschlossen"].filter(Boolean).join(", "))+'</i></span><span class="vlB minus">'+(ak?"− ":"")+eur(Math.round(+t.betrag))+' €</span></a>'})});
   L.sort((p,q)=>String(p.d).localeCompare(String(q.d))||p.s-q.s);
@@ -3884,7 +3901,7 @@ function zeichneMappe(){const v=aktuell();if(!v){zeige("vertraege");return}
   {const kv=v.kostenVorab||[];if(kv.length)mvPlus('<div class="vz"><span>Weitere Kosten <b>'+eur(kv.reduce((s,x)=>s+(+x.betrag||0),0))+' €</b>'+kv.map(x=>'<i>'+esc(x.t)+', '+eur(x.betrag)+' €</i>').join("")+'</span><a href="#" class="aend" data-kosten>ändern</a></div>')}
   if(v.ueb&&kautNull((v.zahlung||{}).kaut))mvPlus('<div class="vz"><span>Kaution 0 €</span></div>');
   {const kw=kautWeder(v);if(kw)mvPlus('<div class="vz"><span>Kaution '+eur(kw)+' €: <b>weder einbehalten noch zurückgegeben</b></span></div>')}
-  {const kk=(v.zahlung||{}).kaut||{};if(v.status==="zurück"&&v.kautionRueck&&!v.kautionRueck.am&&v.kautionRueck.betrag>0){const kr=v.kautionRueck,eb=Math.round(((kr.gesamt!=null?+kr.gesamt:+kr.einbehalt)||0)*100)/100;mvPlus('<div class="vz"><span>Kaution '+eur(kr.betrag)+' € <b>noch zurückgeben</b>'+(eb>0?', '+eur(eb)+' € einbehalten'+(kr.grund?' ('+esc(kr.grund)+')':''):'')+'</span><a href="#" id="mKautErl">Zurückgezahlt</a></div>')}   // Einbehalt sichtbar (FUND 3); (Fehlerliste F49, 24.11.2026)
+  {const kk=(v.zahlung||{}).kaut||{};if(v.status==="zurück"&&v.kautionRueck&&!v.kautionRueck.am&&v.kautionRueck.betrag>0){const kr=v.kautionRueck,eb=Math.round(((+kr.einbehalt||0)+(kr.verrechnet?+kr.miete||0:0))*100)/100;mvPlus('<div class="vz"><span>Kaution '+eur(kr.betrag)+' € <b>noch zurückgeben</b>'+(eb>0?', '+eur(eb)+' € einbehalten'+(kr.grund?' ('+esc(kr.grund)+')':''):'')+'</span><a href="#" id="mKautErl">Zurückgezahlt</a></div>')}   // Einbehalt sichtbar (FUND 3); (Fehlerliste F49, 24.11.2026)
     else if(v.status==="zurück"&&kk.am&&!v.kautionRueck&&zahl(kk.betrag))mvPlus('<div class="vz"><span>Kaution '+eur(zahl(kk.betrag))+' € <b>noch zurückgeben</b></span><a href="#" id="mKautAuf">Kaution zurückzahlen</a></div>')}   // kein Sackgassen-Hinweis (04.11.2026); (Fehlerliste F49, 24.11.2026)
   // „Bezahlt“ rückgängig (10.11.2026, Prüfung Buchungen): wie bei Endabrechnung und Rückgabe
   if(v.status==="zurück"&&v.rueck)mvPlus('<div class="vz"><span>Auto zurück am '+de(v.rueck.datum||v.bisD)+'</span><a href="#" id="mRueckWeg">rückgängig</a></div>');
@@ -3914,11 +3931,13 @@ function zeichneMappe(){const v=aktuell();if(!v){zeige("vertraege");return}
     const b=$("mRueckWeg");if(b)b.onclick=e=>{e.preventDefault();const vf=aktuell()||v,krf=vf.kautionRueck;
       if(!sicherGeld("Rückgabe von "+v.name+" rückgängig machen?",["Das Auto gilt dann wieder als unterwegs. Die Angaben der Rückgabe bleiben zum Ändern stehen.",offenAltNeu(vf,x=>{x.status="unterwegs";if(x.kautionRueck&&x.kautionRueck.vorher)kautZurueckNehmen(x)}),krf&&krf.vorher?"Kaution "+eur(krf.kaution||zahl(((vf.zahlung||{}).kaut||{}).betrag)||0)+" €: abgerechnet auf wieder offen":""]))return;
       aendere(x=>{x.status="unterwegs";if(x.kautionRueck&&x.kautionRueck.vorher)kautZurueckNehmen(x)});GELADEN={};zeichneMappe();meldung("✓ Rückgabe rückgängig gemacht")}}
-  const kr=v.kautionRueck;if(kr&&kr.am)mvPlus('<div class="vz"><span>Kaution zurück am '+de(kr.am)+': '+eur(kr.betrag)+' €'+((kr.gesamt||kr.einbehalt)?', Einbehalt '+eur(kr.gesamt||kr.einbehalt)+' €':'')+'</span><a href="#" id="mKautWeg">rückgängig</a></div>');
+  /* K4, K6 (10.12.2026): ganz einbehalten (nichts zurück) heißt so, auch ohne Datum (über „Zahlungen ändern“ fehlte die Zeile ganz) */
+  const kr=v.kautionRueck,kG=kr?Math.round(((+kr.einbehalt||0)+(kr.verrechnet?+kr.miete||0:0))*100)/100:0,krGanz=!!kr&&!(+kr.betrag>0)&&kG>0;   /* Prüfer Fund 6: Einbehalt wie kautWeder */
+  if(kr&&(kr.am||krGanz))mvPlus('<div class="vz"><span>'+(krGanz?'Kaution einbehalten'+(kr.am?' am '+de(kr.am):'')+': '+eur(kG)+' €'+(kr.grund?' ('+esc(kr.grund)+')':''):'Kaution zurück am '+de(kr.am)+': '+eur(kr.betrag)+' €'+(kG?', Einbehalt '+eur(kG)+' €':''))+'</span><a href="#" id="mKautWeg">rückgängig</a></div>');
   // Kaution zurück rückgängig (11.11.2026 nachts, Prüfung B A10): Wurde Geld zurückgegeben, wird nur das Zurückgeben zurückgenommen, die Abrechnung mit der Kaution bleibt.
   // Ohne zurückgegebenes Geld wie bisher die ganze Abrechnung. Die Frage sagt genau, was passiert
   const kw=$("mKautWeg");if(kw)kw.onclick=e=>{e.preventDefault();const vf=aktuell()||v,k0=vf.kautionRueck||{},nurAm=!!(k0.verrechnet||k0.teil)&&(+k0.betrag||0)>0;
-    if(!sicherGeld("„Kaution zurück“ bei "+v.name+" rückgängig machen?",["Zurück an den Kunden: "+eur(k0.betrag||0)+" € am "+de(k0.am)+" auf noch nicht zurückgegeben",nurAm?"Die Abrechnung mit der Kaution bleibt, wie sie ist.":offenAltNeu(vf,x=>kautZurueckNehmen(x)),"Die Kaution steht dann wieder unter „Kaution zurückgeben“."]))return;
+    if(!sicherGeld("„"+(+k0.betrag>0?"Kaution zurück":"Kaution einbehalten")+"“ bei "+v.name+" rückgängig machen?",[+k0.betrag>0?"Zurück an den Kunden: "+eur(k0.betrag||0)+" € am "+de(k0.am)+" auf noch nicht zurückgegeben":"Der Einbehalt von "+eur((+k0.einbehalt||0)+(k0.verrechnet?+k0.miete||0:0))+" €"+(k0.grund?" ("+k0.grund+")":"")+" wird zurückgenommen",nurAm?"Die Abrechnung mit der Kaution bleibt, wie sie ist.":offenAltNeu(vf,x=>kautZurueckNehmen(x)),"Die Kaution steht dann wieder unter „Kaution zurückgeben“."]))return;
     aendere(x=>{const kr=x.kautionRueck;if(kr&&(kr.verrechnet||kr.teil)&&(+kr.betrag||0)>0){delete kr.am;(x.verlauf=x.verlauf||[]).push({am:new Date().toISOString(),was:"Kaution zurück rückgängig, "+eur(kr.betrag)+" € noch zurückgeben"})}else kautZurueckNehmen(x)});zeichneMappe();meldung("Rückgängig: Kaution wieder offen")};
   const vb=$("mVerlBez");if(vb)vb.onclick=e=>{e.preventDefault();verlBezahlt()};
   // Endabrechnung bezahlt direkt in der Mappe, mit Zahlart und Rückgängig (02.11.2026, Lückenliste 4)
@@ -4023,7 +4042,7 @@ const HEUTE=()=>{AUF=null;location.href="https://barankohler.github.io/mietix-ze
 let NEU=true;   // true = das Formular ist ein neuer Mietvertrag; false = ein gespeicherter Mietvertrag ist geladen (zurück zeigt ihn wieder, nichts geht verloren)
 
 /* ---------- Reiter ---------- */
-function leeren(){NEU=true;NEU_FREI=false;GELADEN={};$("s_vertrag").querySelectorAll("input,textarea").forEach(e=>e.value="");
+function leeren(){KAUT_MERK="";KAUT_NR="";NEU=true;NEU_FREI=false;GELADEN={};$("s_vertrag").querySelectorAll("input,textarea").forEach(e=>e.value="");
   $("vonU").value="10:00";$("bisU").value="10:00";$("mehrkm").value="";MEHR_HAND=false;$("kautB").value="1.950";$("sb").value="7.500";
   ["z_anz","z_rest","z_kaut"].forEach(g=>gs(g,""));gs("k_art","geld");$("stamm").textContent="";
   PAD.padV.setzen("");setzeAn("avbHaken",true);$("vOrt").value=ORT;ortZeigen();$("vSenden").classList.add("versteckt");AUTO=null;ANFRAGE=null;ABGEMACHT=null;ABG_OFFEN=false;ABG_K=null;PAKET_FEST=null;restVonHand=false;nrVonHand=false;preisAuto=true;kmAuto=true;$("mvRab").value="";$("nr").value=neueNr();zeichneAutos();summe();tipps()}
@@ -4090,7 +4109,7 @@ function zeichneHeute(){const h=iso(new Date()),m=plusTage(h,1),l=vorgaenge().fi
   const zeilen=ab.map(v=>({v,art:"ueb",d:v.vonD,u:v.vonU||""})).concat(zu.map(v=>({v,art:"rueck",d:v.bisD,u:v.bisU||""})),
       anfH.map(a=>({v:{nr:"",name:a.name||a.nummer||"ohne Namen",auto:a.auto||""},anf:a,art:"ueb",d:a.von,u:a.vonU||""})))
     .sort((a,b)=>(a.d+" "+(a.u||"99"))<(b.d+" "+(b.u||"99"))?-1:1);
-  const zeile=z=>{const v=z.v,spaet=z.d<h,ueb=z.art==="ueb",erin=ueb&&z.d===m&&!v.erinnert;
+  const zeile=z=>{const v=z.v,spaet=z.d<h,ueb=z.art==="ueb",erin=ueb&&z.d===m&&!erinnertFuer(v);
     // Übergabe immer grün, Rückgabe immer rot, auch bei Morgen (31.10.2026, Baran: „überall gleichmäßig“)
     if(z.anf)return'<div class="hz" data-anf="'+esc(z.anf.id)+'"><span class="uhr">'+(z.u||"&nbsp;")+'</span><span class="t"><b>'+esc(v.name)+'</b><i>'+esc([v.auto,"reserviert, Mietvertrag vorbereitet"].filter(Boolean).join(", "))+'</i><u data-bereit="1">Unterschreiben lassen ›</u></span>'+
       '<span class="schild gruen">Übergabe</span><span class="hPf">›</span></div>';
@@ -4240,7 +4259,7 @@ $("neuZurueck").onclick=()=>zeige("vertrag");
 ["input","change"].forEach(t=>$("s_vertrag").addEventListener(t,()=>{if(SICHT==="vertrag")hauptText()}));
 // auch nach Antippen (Anfrage übernehmen, Kundensuche, Zeitraum-Knöpfe, Auto wählen): die Felder werden dort ohne Tippen gefüllt (31.10.2026)
 ["click","wahl"].forEach(t=>$("s_vertrag").addEventListener(t,()=>{if(SICHT==="vertrag")setTimeout(hauptText,0)}));
-[...$("reiter").children].find(c=>c.dataset.s==="vertrag").onclick=()=>{if(!NEU){if(ungespeichert()&&!confirm("Deine Änderungen gelten noch nicht. Trotzdem einen neuen Mietvertrag anfangen?"))return;leeren()}zeige("vertrag")};
+[...$("reiter").children].find(c=>c.dataset.s==="vertrag").onclick=()=>{if(!NEU){if(ungespeichert()&&!confirm("Ihre Änderungen gelten noch nicht. Trotzdem einen neuen Mietvertrag anfangen?"))return;leeren()}zeige("vertrag")};
 $("neuAnderer").onclick=()=>{NEU_FREI=true;WAHL_OFFEN=true;zeige(SICHT)};
 $("uSvOeffnen").onclick=()=>zeige("ueberlassung");$("svZurueck").onclick=()=>zeige("uebergabe");
 
@@ -4310,7 +4329,7 @@ function buTagKopf(d,vor){const h=iso(new Date());if(!d)return"Ohne Datum";
   const rel=d===h?"heute":d===plusTage(h,1)?"morgen":d===plusTage(h,2)?"übermorgen":"",t=(rel?rel+", ":"")+wt2(d);
   return vor?vor+" "+t:t.charAt(0).toUpperCase()+t.slice(1)}
 // Preis wie im Mietvertrag: abgemacht im Angebot (gleiches Auto und gleicher Zeitraum), sonst Preisrechner. Ganze Euro.
-function buRechner(auto,von,bis){const p=autoPreis(auto),t=buTage(von,bis);if(!p||!t||!D||!D.rabatt)return null;const start=(new Date(von).getDay()+6)%7;
+function buRechner(auto,von,bis){const p=autoPreis(auto),t=buTage(von,bis);if(!p||!t||!D||!D.rabatt)return null;const start=(new Date(von+"T12:00").getDay()+6)%7;
   const roh=wochenmiete(p,start,t)*(1-D.rabatt[Math.min(t,D.days)-1]);return{preis:Math.round(roh),roh,km:(D.freiKm||150)*t}}
 // Getippte 0 € bleiben 0 €. Ohne Preis in der Excel steht beim Speichern ebenfalls 0, das ist dann kein getippter Preis (09.11.2026)
 function abNull(ab,x){return ab.preis!=null&&String(ab.preis).trim()!==""&&zahl(ab.preis)===0&&!!buRechner(x.auto,x.von,x.bis)}
@@ -4348,7 +4367,7 @@ function buStornoZurueck(id){const y=lies("mietixAnfragen",[]).find(x=>x&&x.id==
 // Von Hand im Kalender gesperrt: klar benennen, damit Baran weiß, dass er selbst entsperren muss (05.11.2026). Eine Miete bleibt „belegt: Name“.
 // Letzter Tag einer Sperre ist frei, Regel wie im Kalender (D17, 05.11.2026): die Sperre gilt von 00:00 Uhr am ersten bis 00:00 Uhr am letzten Tag
 function sperreTrifft(von,bis,s){return von<s.bis&&bis>=s.von}
-function buSperreKurz(x){return"selbst gesperrt bis "+de(x.bis).slice(0,6)+(x.grund?": "+x.grund:"")}
+function buSperreKurz(x){return"selbst gesperrt bis "+de(((v,b)=>{const t=String(b),z=t.slice(11,16);if(z&&z!=="00:00")return t.slice(0,10);const d=new Date(t.slice(0,10)+"T12:00");if(isNaN(d))return b;d.setDate(d.getDate()-1);const s=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"),v0=String(v||"").slice(0,10);return v0&&s<v0?v0:s})(x.von,x.bis)).slice(0,6)+(x.grund?": "+x.grund:"")}
 function buSperreText(x){return x.auto+" "+buSperreKurz(x)}
 // Mit Uhrzeit wie der Kalender (belegtZeit in belegung): ohne Uhrzeit 10:00, belegt nur bei echter Überschneidung (11.11.2026, Prüfung A A6).
 // o: {vonU,bisU} der neuen Zeit, ohneNr = eigener Mietvertrag, zählt nicht (Karte eines Mietvertrags, Prüfung C 1)
@@ -4453,7 +4472,10 @@ function buVListe(v,h,rSp,of){const zur=v.status==="zurück",fz=mitFz(v.kautionA
   else if(r.am&&rb)L.push([rl+" "+eur(rb)+" €","ok"]);
   const kb=Math.round(zahl(k.betrag)||0);
   if(mitGeld(v.kautionArt)&&(kb||k.am)){const t="Kaution"+(kb?" "+eur(kb)+" €":"");
-    L.push(v.kautionRueck&&v.kautionRueck.am?[t,"ok","zurück ✓"]:of.kaut!=null?["Kaution "+eur(of.kaut)+" €","rot","zurückgeben"]:k.am?[t,"grau","hinterlegt"]:[t,"grau",v.ueb?"nicht hinterlegt":"bei Übergabe"])}   // (Fehlerliste F47, 24.11.2026)
+    /* K3, K4 (10.12.2026): einbehaltenes Geld steht in der Zeile (vorher „zurück ✓“ oder „hinterlegt“), auch ohne Datum über „Zahlungen ändern“ */
+    const kr=v.kautionRueck,kEin=kr?Math.max(0,Math.round((+kr.einbehalt||0)+(kr.verrechnet?+kr.miete||0:0))):0,   /* Prüfer Fund 6: wie kautWeder, gesamt kann veraltet sein */
+      kZur=kr?Math.round(+kr.betrag||0):0;
+    L.push(kEin&&(kr.am||!kZur)?["Kaution "+eur(kEin)+" € einbehalten","ok",kZur?eur(kZur)+" € zurück ✓":""]:kr&&kr.am?[t,"ok","zurück ✓"]:of.kaut!=null?[(kEin?"Kaution "+eur(kEin)+" € einbehalten, "+eur(of.kaut)+" €":"Kaution "+eur(of.kaut)+" €"),"rot","zurückgeben"]:k.am?[t,"grau","hinterlegt"]:[t,"grau",v.ueb?"nicht hinterlegt":"bei Übergabe"])}   // (Fehlerliste F47, 24.11.2026)
   const e=v.endabrechnung||{};
   if(+e.summe>0)L.push(e.bezahlt?["Endabrechnung "+eur(Math.round(+e.summe))+" €","ok"]:of.endab?["Endabrechnung "+eur(of.endab)+" €","x"]:["Endabrechnung","grau",k.am&&!v.kautionRueck?"mit Kaution":"verrechnet"]);
   return L}
@@ -4472,7 +4494,7 @@ function buVKarte(v,o){o=o||{};const Z=o.zeit||buZeit(),h=Z.h,m=Z.m,PA=o.PA||pro
     if(gelb.length)st.push('<i class="gelb">'+gelb.join(", ")+'</i>');
     if(v.vonD&&v.vonD<h)st.push('<i class="rot">Übergabe war '+esc(wt2(v.vonD))+'</i>');   // (Fehlerliste F47, 24.11.2026)
     knopf=v.unterschrift?buHk('data-ueb="1"',PA[v.nr+"|uebergabe"]?"Übergabe fortsetzen ›":"Übergabe ›"):buHk('data-bereit="1"',"Mietvertrag fortsetzen ›");   // Übergabe erst mit Unterschrift (01.11.2026)
-    if(v.vonD===m&&!v.erinnert)neben=buKl('data-erin="1"',"Erinnerung senden")}
+    if(v.vonD===m&&!erinnertFuer(v))neben=buKl('data-erin="1"',"Erinnerung senden")}
   else if(!zur){const offen=v.vonD&&v.vonD<=h&&offenBetrag(v)>0;   // auch am Abholtag (11.11.2026 nachts, Prüfung B A13)
     if(!uebOk){st.push('<i class="rot">'+(mitFz(v.kautionArt)&&!(v.sv&&v.sv.unterschrift)&&v.ueb.unterschrift?"Überlassungserklärung fehlt":"Übergabe nicht unterschrieben")+'</i>');neben+=buKl('data-ueb="1"',"Übergabe fortsetzen ›")}
     if(rSp){const seit=v.bisD===plusTage(h,-1)?"seit gestern":v.bisD===h?"seit heute":"seit "+wt2(v.bisD);st.push('<i class="rot">Rückgabe überfällig '+esc(seit)+'</i>')}
@@ -4592,14 +4614,14 @@ function buKautVerbinden(OF){[...$("hKaut").querySelectorAll("[data-art]")].forE
     if(v.kautionRueck){markier();spaeter(()=>{if(!sicherGeld(eur(v.kautionRueck.betrag)+" € an "+v.name+" zurückgegeben?",["Noch zurückgeben: "+eur(v.kautionRueck.betrag)+" € auf 0 €"])){c.classList.remove("an");return}kautAusgezahlt(v.nr);meldung("✓ Kaution "+eur(v.kautionRueck.betrag)+" € zurück");zeichneAbgeschlossen()});return}
     if(c.dataset.art==="teil"){const f=box.querySelector("[data-form]");f.classList.toggle("versteckt");
       const auf=!f.classList.contains("versteckt");c.classList.toggle("an",auf);const vo=box.querySelector('[data-art="voll"]');if(vo)vo.classList.remove("an");return}   // Auswahl sichtbar: Einbehalt gewählt
-    const fertig=(ein,grund)=>{const l=vorgaenge(),x=l.find(y=>y.nr===v.nr);if(!x)return;if(ein){kautVerrechnen(x,Math.max(0,k-ein));if(x.kautionRueck&&grund)x.kautionRueck.grund=grund}else x.kautionRueck={betrag:k,einbehalt:0,grund,am:iso(new Date())};schreib("mietixVorgaenge",l);
+    const fertig=(ein,grund)=>{const l=vorgaenge(),x=l.find(y=>y.nr===v.nr);if(!x)return;if(ein){kautVerrechnen(x,Math.max(0,k-ein));if(!x.kautionRueck){meldungRot("Nicht gespeichert: Bei diesem Mietvertrag ist keine Geld-Kaution eingetragen. Bitte unter „Zahlungen ändern“ eintragen.");return}if(grund)x.kautionRueck.grund=grund}else x.kautionRueck={betrag:k,einbehalt:0,grund,am:iso(new Date())};schreib("mietixVorgaenge",l);
       meldung(ein?"Einbehalt "+eur(ein)+" €, "+eur(Math.max(0,k-ein))+" € zurück":"Kaution "+eur(k)+" € zurück");zeichneAbgeschlossen()};
     if(c.dataset.art==="voll"){markier();const f=box.querySelector("[data-form]");if(f)f.classList.add("versteckt");
       spaeter(()=>{if(!sicherGeld("Kaution "+eur(k)+" € komplett an "+v.name+" zurückgegeben?",["Kaution bei Ihnen: "+eur(k)+" € auf 0 €",kautAbr(v).summe?"Achtung: "+eur(kautAbr(v).summe)+" € sind noch offen und bleiben offen.":""])){c.classList.remove("an");return}fertig(0,"")});return}   // zwei Tipps, nicht umkehrbar (Sicherheitsnetz)
     if(c.dataset.art==="rest"){const f=box.querySelector("[data-form]");{const bf=betragFehler(f.querySelector(".kEin").value,PREIS_MAX,"Einbehalt");if(bf){buRot(bf);return}}let ein=zahl(f.querySelector(".kEin").value)||0;const grund=f.querySelector(".kGrund").value.trim();
       if(!ein){buRot("Bitte den Einbehalt eintragen");return}
       const drueber=Math.max(0,ein-k);ein=Math.min(ein,k);   // mehr als die Kaution lässt sich nicht einbehalten, der Rest bleibt beim Kunden offen
-      if(!confirm(eur(k-ein)+" € an "+v.name+" zurück, "+eur(ein)+" € einbehalten"+(grund?" ("+grund+")":"")+(drueber?"\n\n"+eur(drueber)+" € bleiben beim Kunden offen.":"")+"?"))return;fertig(ein,grund)}});
+      if(!confirm(eur(k-ein)+" € an "+v.name+" zurück, "+eur(ein)+" € einbehalten"+(grund?" ("+grund+")":"")+(Math.round(kautAbr(v).summe)>ein?"\n\n"+eur(Math.round(kautAbr(v).summe)-ein)+" € offene Miete und Kosten bleiben beim Kunden offen.":drueber?"\n\n"+eur(drueber)+" € bleiben beim Kunden offen.":"")+"?"))return;fertig(ein,grund)}});
   $("hKaut").querySelectorAll(".buExtra input").forEach(i=>i.onclick=ev=>ev.stopPropagation())}
 function zeichneAbgeschlossen(){const el=$("buFertig");if(!el)return;const Z=buZeit(),h=Z.h,PA=protAlle(),VA=vorgaenge().filter(v=>!v._weg);
   const V0=VA.filter(v=>v.status==="zurück").sort((a,b)=>String(b.bisD||"").localeCompare(String(a.bisD||""))),V=V0.filter(buPasstV);
